@@ -39,6 +39,44 @@
         projectFilter = filters.project_id ?? '';
     });
 
+    $effect(() => {
+        const handleNewTask = () => {
+            openCreateModal('todo');
+        };
+        window.addEventListener('largo:new-task', handleNewTask);
+        return () => window.removeEventListener('largo:new-task', handleNewTask);
+    });
+
+    $effect(() => {
+        if (typeof window === 'undefined') {
+            return;
+        }
+        const current = new URL(page.url, window.location.origin);
+        const taskParam = current.searchParams.get('task');
+        const createParam = current.searchParams.get('create');
+
+        let changed = false;
+        if (taskParam) {
+            const parsedId = Number(taskParam);
+            if (Number.isInteger(parsedId) && parsedId > 0 && tasks.some((t) => t.id === parsedId)) {
+                selectedTaskId = parsedId;
+            }
+            current.searchParams.delete('task');
+            changed = true;
+        }
+
+        if (createParam === '1') {
+            openCreateModal('todo');
+            current.searchParams.delete('create');
+            changed = true;
+        }
+
+        if (changed) {
+            const nextUrl = current.pathname + (current.searchParams.toString() ? `?${current.searchParams.toString()}` : '');
+            window.history.replaceState(window.history.state, '', nextUrl);
+        }
+    });
+
     const displayedTasks = $derived(
         tasks.map((task) => {
             const pending = pendingStatuses[task.id];

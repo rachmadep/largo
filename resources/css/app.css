@@ -71,6 +71,15 @@ body {
     background-color: var(--largo-canvas);
 }
 
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
 @supports not (scrollbar-color: auto) {
     ::-webkit-scrollbar {
         width: 10px;

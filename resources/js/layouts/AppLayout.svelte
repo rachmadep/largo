@@ -1,9 +1,18 @@
 <script lang="ts">
-    import { Form, Link, usePage } from '@inertiajs/svelte';
+    import { Form, Link, router, usePage } from '@inertiajs/svelte';
     import { echoIsConfigured, useConnectionStatus } from '@laravel/echo-svelte';
     import type { Snippet } from 'svelte';
+    import CommandPalette from '@/components/CommandPalette.svelte';
+    import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal.svelte';
     import LargoLogo from '@/components/LargoLogo.svelte';
     import ThemeToggle from '@/components/ThemeToggle.svelte';
+    import {
+        openCommandPalette,
+        openShortcutsModal,
+        toggleCommandPalette,
+        toggleShortcutsModal,
+        triggerNewTask,
+    } from '@/lib/shortcuts';
     import { sidebarCollapsed, toggleSidebar } from '@/lib/sidebar';
     import type { SharedProps } from '@/types';
 
@@ -19,6 +28,8 @@
 
     let mobileMenuOpen = $state(false);
     let dismissedFlash = $state<string | null>(null);
+    let pendingChord = false;
+    let chordTimer: number | undefined;
 
     const user = $derived(page.props.auth?.user ?? null);
     const brandName = $derived(page.props.name || 'Largo');
@@ -65,24 +76,86 @@
     ]);
 
     function handleWindowKeydown(event: KeyboardEvent) {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            toggleCommandPalette();
+            return;
+        }
+
         if (event.key === 'Escape' && mobileMenuOpen) {
             mobileMenuOpen = false;
             return;
         }
 
+        const target = event.target;
+        const isEditable =
+            target instanceof HTMLElement &&
+            (target.tagName === 'INPUT' ||
+                target.tagName === 'TEXTAREA' ||
+                target.tagName === 'SELECT' ||
+                target.isContentEditable);
+
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
-            const target = event.target;
-            if (
-                target instanceof HTMLElement &&
-                (target.tagName === 'INPUT' ||
-                    target.tagName === 'TEXTAREA' ||
-                    target.tagName === 'SELECT' ||
-                    target.isContentEditable)
-            ) {
+            if (isEditable) {
                 return;
             }
             event.preventDefault();
             toggleSidebar();
+            return;
+        }
+
+        if (isEditable || event.metaKey || event.ctrlKey || event.altKey) {
+            return;
+        }
+
+        if (document.querySelector('dialog[open]')) {
+            return;
+        }
+
+        const key = event.key.toLowerCase();
+
+        if (pendingChord) {
+            pendingChord = false;
+            if (chordTimer) {
+                window.clearTimeout(chordTimer);
+            }
+            if (key === 'd') {
+                event.preventDefault();
+                router.visit('/dashboard');
+                return;
+            }
+            if (key === 'p') {
+                event.preventDefault();
+                router.visit('/projects');
+                return;
+            }
+            if (key === 's') {
+                event.preventDefault();
+                router.visit('/settings');
+                return;
+            }
+        }
+
+        if (key === 'g') {
+            pendingChord = true;
+            if (chordTimer) {
+                window.clearTimeout(chordTimer);
+            }
+            chordTimer = window.setTimeout(() => {
+                pendingChord = false;
+            }, 900);
+            return;
+        }
+
+        if (event.key === '?') {
+            event.preventDefault();
+            toggleShortcutsModal();
+            return;
+        }
+
+        if (key === 'n') {
+            event.preventDefault();
+            triggerNewTask(page.url, (url) => router.visit(url));
         }
     }
 </script>
@@ -306,6 +379,36 @@
 
                 <div class="flex shrink-0 items-center gap-2">
                     {#if user}
+                        <button
+                            type="button"
+                            onclick={() => openCommandPalette()}
+                            title="Quick search & commands (⌘K)"
+                            aria-label="Open command palette"
+                            class="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 py-1.5 text-xs font-medium text-zinc-600 shadow-2xs transition hover:border-zinc-300 hover:bg-white hover:text-zinc-900 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                        >
+                            <svg class="h-3.5 w-3.5 text-zinc-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path
+                                    fill-rule="evenodd"
+                                    d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z"
+                                    clip-rule="evenodd"
+                                />
+                            </svg>
+                            <span class="hidden md:inline">Search</span>
+                            <kbd class="hidden rounded border border-zinc-200 bg-white px-1 py-0.5 font-mono text-[10px] text-zinc-500 sm:inline dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+                                ⌘K
+                            </kbd>
+                        </button>
+
+                        <button
+                            type="button"
+                            onclick={() => openShortcutsModal()}
+                            title="Keyboard shortcuts (?)"
+                            aria-label="Keyboard shortcuts"
+                            class="hidden rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs font-semibold text-zinc-600 shadow-2xs transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none sm:inline-flex dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                        >
+                            ?
+                        </button>
+
                         <span
                             title={`WebSocket status: ${connectionStatus}`}
                             class={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium sm:inline-flex ${
@@ -346,6 +449,11 @@
             {@render children()}
         </main>
     </div>
+
+    {#if user}
+        <CommandPalette />
+        <KeyboardShortcutsModal />
+    {/if}
 
     {#if toastMessage}
         <div
