@@ -120,6 +120,65 @@ export interface SharedNotifications {
     items: WorkspaceNotification[];
 }
 
+export interface ActivityLog {
+    id: number;
+    user_id: number;
+    project_id: number | null;
+    task_id: number | null;
+    action: string;
+    subject_type: string;
+    subject_title: string;
+    details: string | null;
+    created_at: string;
+    updated_at: string;
+    user?: User | null;
+    project?: Project | null;
+}
+
+export interface InsightsSummary {
+    total_tasks: number;
+    completed_tasks: number;
+    completion_rate: number;
+    in_progress_tasks: number;
+    overdue_count: number;
+    due_soon_count: number;
+    high_priority_open: number;
+    shared_projects_count: number;
+    completed_last_7_days: number;
+}
+
+export interface ProjectBreakdown {
+    id: number;
+    name: string;
+    color: ProjectColor;
+    total: number;
+    todo: number;
+    in_progress: number;
+    done: number;
+    overdue: number;
+    completion_rate: number;
+    member_count: number;
+    is_shared: boolean;
+}
+
+export interface AssigneeWorkload {
+    user_id: number | null;
+    name: string;
+    total: number;
+    todo: number;
+    in_progress: number;
+    done: number;
+    high_priority: number;
+}
+
+export interface DailyTrendPoint {
+    date: string;
+    label: string;
+    created: number;
+    completed: number;
+    activities: number;
+}
+
 export type SharedProps = {
     name: string;
     status: unknown;

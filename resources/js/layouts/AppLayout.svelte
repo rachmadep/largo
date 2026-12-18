@@ -73,6 +73,7 @@
     const navItems = $derived([
         { label: 'Dashboard', href: '/dashboard', active: page.url.startsWith('/dashboard') },
         { label: 'Projects', href: '/projects', active: page.url.startsWith('/projects') },
+        { label: 'Insights', href: '/insights', active: page.url.startsWith('/insights') },
         { label: 'Settings', href: '/settings', active: page.url.startsWith('/settings') },
     ]);
 
@@ -128,6 +129,11 @@
             if (key === 'p') {
                 event.preventDefault();
                 router.visit('/projects');
+                return;
+            }
+            if (key === 'i') {
+                event.preventDefault();
+                router.visit('/insights');
                 return;
             }
             if (key === 's') {
@@ -249,6 +255,10 @@
                     {:else if item.href === '/projects'}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path d="M3.75 3A1.75 1.75 0 0 0 2 4.75v3.26a3.235 3.235 0 0 1 1.75-.51h12.5c.644 0 1.245.188 1.75.51V6.75A1.75 1.75 0 0 0 16.25 5h-4.836a.25.25 0 0 1-.177-.073L9.823 3.513A1.75 1.75 0 0 0 8.586 3H3.75ZM3.75 9A1.75 1.75 0 0 0 2 10.75v4.5c0 .966.784 1.75 1.75 1.75h12.5A1.75 1.75 0 0 0 18 15.25v-4.5A1.75 1.75 0 0 0 16.25 9H3.75Z" />
+                        </svg>
+                    {:else if item.href === '/insights'}
+                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M15.5 2A1.5 1.5 0 0 0 14 3.5v13a1.5 1.5 0 0 0 3 0v-13A1.5 1.5 0 0 0 15.5 2ZM10 7a1.5 1.5 0 0 0-1.5 1.5v8a1.5 1.5 0 0 0 3 0v-8A1.5 1.5 0 0 0 10 7ZM4.5 11A1.5 1.5 0 0 0 3 12.5v4a1.5 1.5 0 0 0 3 0v-4A1.5 1.5 0 0 0 4.5 11Z" />
                         </svg>
                     {:else}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

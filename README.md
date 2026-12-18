@@ -40,7 +40,7 @@
   - Nested sub-resource route binding (`model.Related(...).FromRoute`), private disk uploads (`*web.Upload`, max 10 MB), authorized downloads (`web.DiskDownload`), and automatic file cleanup (`storage.Delete`) on attachment/task deletion.
 - **Command Palette (`⌘K`) & Keyboard Shortcuts**:
   - Native `<dialog>` Command Palette (`⌘K` / `Ctrl+K`) with debounced quick search (`/search`) across projects, tasks, and workspace actions.
-  - Global hotkeys: `N` (new task), `G D` / `G P` / `G S` (navigation chords), `⌘B` (collapse/expand sidebar), and `?` (Keyboard Shortcuts modal).
+  - Global hotkeys: `N` (new task), `G D` / `G P` / `G I` / `G S` (navigation chords), `⌘B` (collapse/expand sidebar), and `?` (Keyboard Shortcuts modal).
 - **Queued Due-Date Reminders, Scheduler & Real-Time Notification Bell**:
   - `jobs.SendTaskDueReminders` + daily scheduler (`reminders:send` at `08:00` UTC in `commands/schedule.go`) scan overdue and due-soon tasks, deduplicate within 20 hours, send `mails.TaskDueReminder` email digests, and broadcast `WorkspaceUpdated` live to connected browsers.
   - Interactive **Notification Bell** in the workspace header backed by Inertia Live shared props (`unread_count`, mark-read, mark-all-read, dismiss, and on-demand `"Check reminders"`).
@@ -49,6 +49,9 @@
   - Assign tasks to project collaborators from the Task modal or inline inside the Task Detail Drawer (automatically creating `task_assigned` / `project_invited` notifications).
   - Role-based authorization (`owner` / `admin` / `member`) across projects, tasks, subtasks, comments, and private attachments, synced in real time across collaborators.
   - **Live Presence** indicator on filtered project boards powered by Reverb Presence Channels (`presence-project.{id}`).
+- **Event-Driven Activity Log & Insights Page**:
+  - Domain actions dispatch `events.ActivityRecorded`, handled by `listeners.RecordActivity` (`listeners/record_activity.go`) to persist audit events into `activity_logs`.
+  - Dedicated **Insights** page (`/insights`) displaying live completion rate, 7-day workspace rhythm chart, project breakdown, assignee workload bars, overdue watchlist, and recent activity feed.
 
 ## Tech Stack
 
@@ -118,13 +121,14 @@
 | `bootstrap/app.go` | Application options, middleware (`auth.Session`, `inertia.Middleware`), shared Inertia props, drivers |
 | `routes/web.go` | Public, guest (`RedirectIfAuthenticated`), and authenticated (`Authenticate`) web routes |
 | `routes/channels.go` | Private WebSocket channel authorization callbacks (`workspace.{user}`) |
-| `events/` | Broadcastable domain events (`WorkspaceUpdated`) |
-| `actions/` | Reusable domain actions (`SendDueTaskReminders`) |
+| `events/` | Broadcastable (`WorkspaceUpdated`) and domain (`ActivityRecorded`) events |
+| `listeners/` | Registered event listeners (`RecordActivity`) in `listeners.All` |
+| `actions/` | Reusable domain actions (`SendDueTaskReminders`, `BroadcastWorkspaceSync`) |
 | `commands/` | Console commands (`inspire`, `reminders:send`) and scheduled tasks (`commands/schedule.go`) |
 | `jobs/` | Queued background jobs (`SendTaskDueReminders`) registered in `jobs.All` |
 | `mails/` | Mailables (`TaskDueReminder`) rendered via `resources/views/mails/` |
-| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `search`, `projects`, `projectmembers`, `tasks`, `subtasks`, `comments`, `attachments`, `notifications`, `notificationreads`, `reminderchecks`, `settings`) |
-| `models/` | Models (`User`, `Project`, `ProjectMember`, `Task`, `Subtask`, `Comment`, `Attachment`, `Notification`) and `auth.Ability` policies |
+| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `insights`, `search`, `projects`, `projectmembers`, `tasks`, `subtasks`, `comments`, `attachments`, `notifications`, `notificationreads`, `reminderchecks`, `settings`) |
+| `models/` | Models (`User`, `Project`, `ProjectMember`, `Task`, `Subtask`, `Comment`, `Attachment`, `Notification`, `ActivityLog`) and `auth.Ability` policies |
 | `database/` | Forward-only migrations, factories, and demo seeders |
 | `public/favicon.svg` | Largo SVG browser icon |
 | `public/images/` | Largo horizontal logo lockup (`largo-logo.svg`) and README hero banner (`largo-banner.svg`) |

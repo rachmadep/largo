@@ -105,6 +105,17 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	projectID := project.ID
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       user.ID,
+		ProjectID:    &projectID,
+		Action:       "project.created",
+		SubjectType:  "project",
+		SubjectTitle: project.Name,
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
 		UserID: user.ID,
 		Entity: "project",
@@ -144,6 +155,17 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	projectID := project.ID
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       models.CurrentUser(r).ID,
+		ProjectID:    &projectID,
+		Action:       "project.updated",
+		SubjectType:  "project",
+		SubjectTitle: project.Name,
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	participants, _ := models.ProjectParticipantIDs(r, project.ID)
 	if len(participants) == 0 {
 		participants = []int64{models.CurrentUser(r).ID}
@@ -167,12 +189,22 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	projectTitle := project.Name
 	participants, _ := models.ProjectParticipantIDs(r, project.ID)
 	if len(participants) == 0 {
 		participants = []int64{models.CurrentUser(r).ID}
 	}
 
 	if err := model.Delete(r, &project); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       models.CurrentUser(r).ID,
+		Action:       "project.deleted",
+		SubjectType:  "project",
+		SubjectTitle: projectTitle,
+	}); err != nil {
 		return web.Fail(err)
 	}
 

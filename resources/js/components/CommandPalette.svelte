@@ -66,6 +66,14 @@
             run: () => router.visit('/projects'),
         },
         {
+            id: 'action-insights',
+            group: 'Actions',
+            label: 'Open Insights & Analytics',
+            subtitle: 'Completion trends, team workload, and activity log',
+            shortcut: 'G I',
+            run: () => router.visit('/insights'),
+        },
+        {
             id: 'action-settings',
             group: 'Actions',
             label: 'Account settings',

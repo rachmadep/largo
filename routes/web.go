@@ -11,6 +11,7 @@ import (
 	"app/handlers/attachments"
 	"app/handlers/comments"
 	"app/handlers/dashboard"
+	"app/handlers/insights"
 	"app/handlers/notificationreads"
 	"app/handlers/notifications"
 	"app/handlers/projectmembers"
@@ -39,6 +40,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
 
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+		route.Get("/insights", insights.Show).Name("insights.index")
 		route.Get("/search", search.Index).Name("search.index")
 
 		route.Get("/projects", projects.Index).Name("projects.index")

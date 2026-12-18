@@ -16,4 +16,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000010_create_notifications_table", Run: createNotificationsTable},
 	{Name: "0001_01_01_000011_create_project_members_table", Run: createProjectMembersTable},
 	{Name: "0001_01_01_000012_add_assignee_id_to_tasks_table", Run: addAssigneeIDToTasksTable},
+	{Name: "0001_01_01_000013_create_activity_logs_table", Run: createActivityLogsTable},
 }

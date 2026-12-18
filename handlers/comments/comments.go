@@ -3,6 +3,7 @@ package comments
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/events"
 	"app/models"
 )
 
@@ -46,6 +48,19 @@ func Store(r *web.Request) *web.Response {
 		Body:   form.Body,
 	}
 	if err := model.Create(r, &comment); err != nil {
+		return web.Fail(err)
+	}
+
+	taskID := task.ID
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       user.ID,
+		ProjectID:    task.ProjectID,
+		TaskID:       &taskID,
+		Action:       "comment.created",
+		SubjectType:  "comment",
+		SubjectTitle: task.Title,
+		Details:      form.Body,
+	}); err != nil {
 		return web.Fail(err)
 	}
 

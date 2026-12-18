@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
@@ -16,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/events"
 	"app/models"
 )
 
@@ -159,6 +161,19 @@ func Store(r *web.Request) *web.Response {
 		}
 	}
 
+	taskID := task.ID
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       user.ID,
+		ProjectID:    task.ProjectID,
+		TaskID:       &taskID,
+		Action:       "task.created",
+		SubjectType:  "task",
+		SubjectTitle: task.Title,
+		Details:      fmt.Sprintf("Created in %s (%s priority)", task.Status, task.Priority),
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	if err := actions.BroadcastTaskSync(broadcast.ToOthers(r), user.ID, task.ProjectID, "task", "created"); err != nil {
 		return web.Fail(err)
 	}
@@ -179,6 +194,7 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	currentUser := models.CurrentUser(r)
+	oldStatus := task.Status
 	oldProjectID := task.ProjectID
 	oldAssigneeID := task.AssigneeID
 
@@ -213,6 +229,27 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
+	activityAction := "task.updated"
+	activityDetails := ""
+	if oldStatus != models.TaskStatusDone && task.Status == models.TaskStatusDone {
+		activityAction = "task.completed"
+		activityDetails = "Marked as done"
+	} else if oldStatus != task.Status {
+		activityDetails = fmt.Sprintf("Moved from %s to %s", oldStatus, task.Status)
+	}
+	taskID := task.ID
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       currentUser.ID,
+		ProjectID:    task.ProjectID,
+		TaskID:       &taskID,
+		Action:       activityAction,
+		SubjectType:  "task",
+		SubjectTitle: task.Title,
+		Details:      activityDetails,
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	if err := actions.BroadcastTaskSync(broadcast.ToOthers(r), task.UserID, task.ProjectID, "task", "updated"); err != nil {
 		return web.Fail(err)
 	}
@@ -244,6 +281,7 @@ func Destroy(r *web.Request) *web.Response {
 
 	projectID := task.ProjectID
 	ownerID := task.UserID
+	taskTitle := task.Title
 
 	if err := model.Delete(r, &task); err != nil {
 		return web.Fail(err)
@@ -251,6 +289,16 @@ func Destroy(r *web.Request) *web.Response {
 
 	for _, att := range taskAttachments {
 		_ = storage.Delete(r, att.Path)
+	}
+
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       models.CurrentUser(r).ID,
+		ProjectID:    projectID,
+		Action:       "task.deleted",
+		SubjectType:  "task",
+		SubjectTitle: taskTitle,
+	}); err != nil {
+		return web.Fail(err)
 	}
 
 	if err := actions.BroadcastTaskSync(broadcast.ToOthers(r), ownerID, projectID, "task", "deleted"); err != nil {

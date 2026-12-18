@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/events"
 	"app/models"
 )
 
@@ -59,6 +61,19 @@ func Store(r *web.Request) *web.Response {
 	}
 	if err := model.Create(r, &attachment); err != nil {
 		_ = storage.Delete(r, path)
+		return web.Fail(err)
+	}
+
+	taskID := task.ID
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       user.ID,
+		ProjectID:    task.ProjectID,
+		TaskID:       &taskID,
+		Action:       "attachment.uploaded",
+		SubjectType:  "attachment",
+		SubjectTitle: attachment.Name,
+		Details:      "Uploaded to " + task.Title,
+	}); err != nil {
 		return web.Fail(err)
 	}
 

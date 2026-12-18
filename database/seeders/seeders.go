@@ -806,5 +806,102 @@ func seedSharedCollaboration(ctx context.Context, demoUser, nadiaUser models.Use
 		}
 	}
 
+	existingLogs, err := model.Query[models.ActivityLog]().Count(ctx)
+	if err != nil {
+		return err
+	}
+	if existingLogs > 0 {
+		return nil
+	}
+
+	demoProjects, err := model.Query[models.Project]().WhereEq("user_id", demoUser.ID).OrderBy("id").Get(ctx)
+	if err != nil {
+		return err
+	}
+	demoTasks, err := model.Query[models.Task]().WhereEq("user_id", demoUser.ID).OrderBy("id").Get(ctx)
+	if err != nil {
+		return err
+	}
+
+	text := func(s string) *string { return &s }
+	var designProjID, syncProjID, coreProjID *int64
+	for i := range demoProjects {
+		switch demoProjects[i].Name {
+		case "Design System & UI":
+			designProjID = &demoProjects[i].ID
+		case "Real-Time Sync":
+			syncProjID = &demoProjects[i].ID
+		case "Largo Core API":
+			coreProjID = &demoProjects[i].ID
+		}
+	}
+	var t0ID, t4ID, t9ID, t10ID *int64
+	if len(demoTasks) > 10 {
+		t0ID = &demoTasks[0].ID
+		t4ID = &demoTasks[4].ID
+		t9ID = &demoTasks[9].ID
+		t10ID = &demoTasks[10].ID
+	}
+
+	logs := []models.ActivityLog{
+		{
+			UserID:       demoUser.ID,
+			ProjectID:    coreProjID,
+			TaskID:       t0ID,
+			Action:       "task.completed",
+			SubjectType:  "task",
+			SubjectTitle: "Set up PostgreSQL & forward-only migrations",
+			Details:      text("Marked as done"),
+		},
+		{
+			UserID:       demoUser.ID,
+			ProjectID:    designProjID,
+			Action:       "member.invited",
+			SubjectType:  "member",
+			SubjectTitle: nadiaUser.Name,
+			Details:      text("Invited to Design System & UI as admin"),
+		},
+		{
+			UserID:       demoUser.ID,
+			ProjectID:    syncProjID,
+			Action:       "member.invited",
+			SubjectType:  "member",
+			SubjectTitle: nadiaUser.Name,
+			Details:      text("Invited to Real-Time Sync as member"),
+		},
+		{
+			UserID:       nadiaUser.ID,
+			ProjectID:    designProjID,
+			TaskID:       t4ID,
+			Action:       "task.completed",
+			SubjectType:  "task",
+			SubjectTitle: "Implement zero-FOUC dark & light mode switching",
+			Details:      text("Marked as done"),
+		},
+		{
+			UserID:       demoUser.ID,
+			ProjectID:    designProjID,
+			TaskID:       t9ID,
+			Action:       "attachment.uploaded",
+			SubjectType:  "attachment",
+			SubjectTitle: "largo-design-tokens.json",
+			Details:      text("Uploaded to Refine Kanban drag-and-drop card micro-interactions"),
+		},
+		{
+			UserID:       nadiaUser.ID,
+			ProjectID:    syncProjID,
+			TaskID:       t10ID,
+			Action:       "comment.created",
+			SubjectType:  "comment",
+			SubjectTitle: "Optimize Inertia Live prop throttling on rapid updates",
+			Details:      text("Verified Reverb WebSocket broadcast exclusion with X-Socket-ID."),
+		},
+	}
+	for i := range logs {
+		if err := model.Create(ctx, &logs[i]); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }

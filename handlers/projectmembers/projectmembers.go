@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/events"
 	"app/models"
 )
 
@@ -112,6 +114,18 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	projectID := project.ID
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       actor.ID,
+		ProjectID:    &projectID,
+		Action:       "member.invited",
+		SubjectType:  "member",
+		SubjectTitle: invitedUser.Name,
+		Details:      fmt.Sprintf("Invited to %s as %s", project.Name, role),
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	participants, err := models.ProjectParticipantIDs(r, project.ID)
 	if err == nil {
 		if bErr := actions.BroadcastWorkspaceSync(broadcast.ToOthers(r), participants, "project_member", "created"); bErr != nil {
@@ -146,6 +160,23 @@ func Update(r *web.Request) *web.Response {
 
 	if err := model.Update(r, &member, db.Values{
 		"role": form.Role,
+	}); err != nil {
+		return web.Fail(err)
+	}
+
+	targetUser, _ := model.Find[models.User](r, member.UserID)
+	subjectTitle := fmt.Sprintf("User #%d", member.UserID)
+	if targetUser.ID > 0 {
+		subjectTitle = targetUser.Name
+	}
+	projectID := project.ID
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       models.CurrentUser(r).ID,
+		ProjectID:    &projectID,
+		Action:       "member.updated",
+		SubjectType:  "member",
+		SubjectTitle: subjectTitle,
+		Details:      fmt.Sprintf("Updated role in %s to %s", project.Name, form.Role),
 	}); err != nil {
 		return web.Fail(err)
 	}
@@ -191,6 +222,27 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if err := model.Delete(r, &member); err != nil {
+		return web.Fail(err)
+	}
+
+	removedUser, _ := model.Find[models.User](r, member.UserID)
+	subjectTitle := fmt.Sprintf("User #%d", member.UserID)
+	if removedUser.ID > 0 {
+		subjectTitle = removedUser.Name
+	}
+	projectID := project.ID
+	actionName := "member.removed"
+	if isSelf {
+		actionName = "member.left"
+	}
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       currentUser.ID,
+		ProjectID:    &projectID,
+		Action:       actionName,
+		SubjectType:  "member",
+		SubjectTitle: subjectTitle,
+		Details:      fmt.Sprintf("Project: %s", project.Name),
+	}); err != nil {
 		return web.Fail(err)
 	}
 
