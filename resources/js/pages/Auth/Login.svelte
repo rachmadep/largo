@@ -3,7 +3,7 @@
     import AuthLayout from '@/layouts/AuthLayout.svelte';
 </script>
 
-<AuthLayout title="Sign in to your workspace" subtitle="Enter your credentials to access your dashboard">
+<AuthLayout title="Sign in to Largo" subtitle="Pick up right where you left off in your workspace.">
     <Form action="/login" method="post" resetOnError={['password']} class="space-y-4">
         {#snippet children({ errors, processing })}
             <div>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+    <defs>
+        <linearGradient id="largo-favicon-bg" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#1E1B4B" />
+            <stop offset="55%" stop-color="#4338CA" />
+            <stop offset="100%" stop-color="#6366F1" />
+        </linearGradient>
+    </defs>
+    <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#largo-favicon-bg)" />
+    <rect x="1.5" y="1.5" width="29" height="29" rx="7.5" stroke="rgba(255,255,255,0.16)" />
+    <rect x="8" y="7" width="4.5" height="18" rx="2.25" fill="#FFFFFF" />
+    <rect x="8" y="20.5" width="16" height="4.5" rx="2.25" fill="#FFFFFF" />
+    <rect x="15" y="7.5" width="9" height="4" rx="2" fill="#38BDF8" />
+    <rect x="15" y="14" width="6.2" height="4" rx="2" fill="#C7D2FE" />
+</svg>

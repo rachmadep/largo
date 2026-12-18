@@ -1,6 +1,17 @@
-# Laravel Go Dashboard
+![Largo — Calm momentum for real-time work.](public/images/largo-banner.svg)
 
-A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](https://laravel.com/go) (`go.laravel.com v0.4.0`), **PostgreSQL**, **Inertia.js v3**, **Svelte 5**, **TypeScript**, **Tailwind CSS v4**, and **Vite Plus**.
+# Largo
+
+> **Calm momentum for real-time work.**
+
+**Largo** is a full-stack real-time task & workspace platform built with [**Laravel for Go**](https://laravel.com/go) (`go.laravel.com v0.4.0`), **PostgreSQL**, **Inertia.js v3**, **Svelte 5**, **TypeScript**, **Tailwind CSS v4**, **Reverb WebSockets**, and **Vite Plus**.
+
+## Brand Identity
+
+- **Name:** Largo
+- **Tagline:** *Calm momentum for real-time work.*
+- **Palette:** Deep Indigo (`#1E1B4B` → `#4338CA` → `#6366F1`) with Sky-Cyan momentum accents (`#38BDF8`)
+- **Logo Assets:** `public/favicon.svg`, `public/images/largo-logo.svg`, `public/images/largo-banner.svg`, and `resources/js/components/LargoLogo.svelte`
 
 ## Features
 
@@ -59,7 +70,7 @@ A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](http
    go run . key:generate
    ```
 
-   `.env.example` is preconfigured for the Docker Compose PostgreSQL service on port `5434` (`postgres://postgres:postgres@127.0.0.1:5434/laravel_go`) and the local Reverb WebSocket server on port `8085`.
+   `.env.example` is preconfigured for Largo with the Docker Compose PostgreSQL service on port `5434` (`postgres://postgres:postgres@127.0.0.1:5434/laravel_go`) and the local Reverb WebSocket server on port `8085`.
 
 3. **Start PostgreSQL**
 
@@ -100,8 +111,10 @@ A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](http
 | `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `projects`, `tasks`, `subtasks`, `comments`, `attachments`, `settings`) |
 | `models/` | Models (`User`, `Project`, `Task`, `Subtask`, `Comment`, `Attachment`) and `auth.Ability` policies |
 | `database/` | Forward-only migrations, factories, and demo seeders |
-| `resources/js/` | Svelte 5 entry (`app.ts`), layouts (`AppLayout.svelte`, `AuthLayout.svelte`), and Inertia pages |
-| `resources/views/app.html` | Root HTML template loading Vite assets |
+| `public/favicon.svg` | Largo SVG browser icon |
+| `public/images/` | Largo horizontal logo lockup (`largo-logo.svg`) and README hero banner (`largo-banner.svg`) |
+| `resources/js/` | Svelte 5 entry (`app.ts`), layouts (`AppLayout.svelte`, `AuthLayout.svelte`), components (`LargoLogo.svelte`, `TaskDetailDrawer.svelte`), and Inertia pages |
+| `resources/views/app.html` | Root HTML template loading Vite assets and Largo favicon/metadata |
 | `tests/feature/` | HTTP feature tests for auth, dashboard, tasks, projects, settings, and API |
 | `compose.yaml` | Local PostgreSQL 16 Docker Compose service (host port `5434`) |
 

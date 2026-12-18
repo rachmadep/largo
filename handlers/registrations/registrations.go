@@ -59,7 +59,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Welcome! Your workspace account is ready.")
+	inertia.Flash(r, "toast", "Welcome to Largo! Your workspace is ready.")
 
 	return web.RedirectRoute("dashboard")
 }

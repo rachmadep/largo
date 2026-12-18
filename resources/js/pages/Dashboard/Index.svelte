@@ -299,7 +299,7 @@
 
 <AppLayout
     title={activeProject ? activeProject.name : filters.project_id === 'none' ? 'Uncategorized Tasks' : 'Dashboard'}
-    description={activeProject?.description ?? (user ? `Welcome back, ${user.name}` : undefined)}
+    description={activeProject?.description ?? (user ? `Welcome back, ${user.name}` : 'Calm momentum for real-time work.')}
 >
     {#snippet actions()}
         <div class="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-700 dark:bg-zinc-900">

@@ -2,6 +2,7 @@
     import { Form, Link, usePage } from '@inertiajs/svelte';
     import { echoIsConfigured, useConnectionStatus } from '@laravel/echo-svelte';
     import type { Snippet } from 'svelte';
+    import LargoLogo from '@/components/LargoLogo.svelte';
     import type { SharedProps } from '@/types';
 
     interface Props {
@@ -18,6 +19,7 @@
     let dismissedFlash = $state<string | null>(null);
 
     const user = $derived(page.props.auth?.user ?? null);
+    const brandName = $derived(page.props.name || 'Largo');
 
     const getConnectionStatus = echoIsConfigured()
         ? useConnectionStatus()
@@ -62,7 +64,7 @@
 </script>
 
 <svelte:head>
-    <title>{title}</title>
+    <title>{title} — {brandName}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-[#0a0a0a] dark:text-[#EDEDEC]">
@@ -81,11 +83,8 @@
         }`}
     >
         <div class="flex h-16 items-center justify-between border-b border-zinc-200 px-5 dark:border-zinc-800">
-            <Link href="/dashboard" class="flex items-center gap-2.5 font-semibold tracking-tight">
-                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F53003] text-xs font-bold text-white shadow-xs">
-                    L
-                </span>
-                <span class="truncate text-sm">{page.props.name || 'Laravel Go'}</span>
+            <Link href="/dashboard" class="min-w-0 font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                <LargoLogo size="sm" name={brandName} />
             </Link>
             <button
                 type="button"

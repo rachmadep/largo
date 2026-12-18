@@ -3,7 +3,7 @@
     import AuthLayout from '@/layouts/AuthLayout.svelte';
 </script>
 
-<AuthLayout title="Create your account" subtitle="Start organizing tasks in your Laravel Go workspace">
+<AuthLayout title="Create your Largo account" subtitle="Set up your workspace in seconds and move work forward.">
     <Form action="/register" method="post" resetOnError={['password', 'password_confirmation']} class="space-y-4">
         {#snippet children({ errors, processing })}
             <div>
@@ -16,7 +16,7 @@
                     type="text"
                     required
                     autocomplete="name"
-                    placeholder="Taylor Otwell"
+                    placeholder="Alex Rivera"
                     class="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 shadow-2xs transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-400 dark:focus:ring-zinc-400/20"
                 />
                 {#if errors.name}
