@@ -1,0 +1,21 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Upcoming &amp; Overdue Task Reminders</h1>
+<p>Hi {{.UserName}},</p>
+<p>Here is your latest task summary from Largo so nothing slips through the cracks.</p>
+
+{{if .OverdueTasks}}
+{{template "mail::panel" (render "overdue" .)}}
+{{end}}
+
+{{if .DueSoonTasks}}
+{{template "mail::panel" (render "duesoon" .)}}
+{{end}}
+
+{{template "mail::button" (dict "Label" "Open Largo Workspace" "URL" .DashboardURL)}}
+{{end}}
+
+{{define "overdue"}}<strong>Overdue ({{len .OverdueTasks}})</strong><br>{{range .OverdueTasks}}&bull; {{.Title}} (due {{.DueDate}} · {{.Priority}})<br>{{end}}{{end}}
+
+{{define "duesoon"}}<strong>Due Today / Tomorrow ({{len .DueSoonTasks}})</strong><br>{{range .DueSoonTasks}}&bull; {{.Title}} (due {{.DueDate}} · {{.Priority}})<br>{{end}}{{end}}

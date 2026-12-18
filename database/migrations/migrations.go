@@ -13,4 +13,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000007_create_subtasks_table", Run: createSubtasksTable},
 	{Name: "0001_01_01_000008_create_comments_table", Run: createCommentsTable},
 	{Name: "0001_01_01_000009_create_attachments_table", Run: createAttachmentsTable},
+	{Name: "0001_01_01_000010_create_notifications_table", Run: createNotificationsTable},
 }

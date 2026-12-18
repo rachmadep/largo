@@ -85,9 +85,30 @@ export interface TaskFilters {
     view: string;
 }
 
+export type NotificationKind = 'task_overdue' | 'task_due_soon';
+
+export interface WorkspaceNotification {
+    id: number;
+    user_id: number;
+    task_id: number | null;
+    kind: NotificationKind;
+    title: string;
+    body: string;
+    action_url: string | null;
+    read_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface SharedNotifications {
+    unread_count: number;
+    items: WorkspaceNotification[];
+}
+
 export type SharedProps = {
     name: string;
     status: unknown;
+    notifications?: SharedNotifications | null;
     auth: {
         user: User | null;
     };

@@ -2,6 +2,7 @@ package seeders
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	laravel "go.laravel.com"
@@ -582,6 +583,44 @@ func seedDemoWorkspace(ctx context.Context, user models.User) error {
 			Size:     int64(len(data)),
 		}
 		if err := model.Create(ctx, &record); err != nil {
+			return err
+		}
+	}
+
+	readAt := today.Add(-3 * time.Hour)
+	overdueURL := "/dashboard?task=" + strconv.FormatInt(samples[10].ID, 10)
+	dueTodayURL := "/dashboard?task=" + strconv.FormatInt(samples[8].ID, 10)
+	inProgressURL := "/dashboard?task=" + strconv.FormatInt(samples[9].ID, 10)
+
+	notifications := []models.Notification{
+		{
+			UserID:    user.ID,
+			TaskID:    &samples[10].ID,
+			Kind:      models.NotificationKindOverdue,
+			Title:     "Overdue task: " + samples[10].Title,
+			Body:      "Was due yesterday (high priority).",
+			ActionURL: &overdueURL,
+		},
+		{
+			UserID:    user.ID,
+			TaskID:    &samples[8].ID,
+			Kind:      models.NotificationKindDueSoon,
+			Title:     "Task due soon: " + samples[8].Title,
+			Body:      "Due today (high priority).",
+			ActionURL: &dueTodayURL,
+		},
+		{
+			UserID:    user.ID,
+			TaskID:    &samples[9].ID,
+			Kind:      models.NotificationKindDueSoon,
+			Title:     "Task due soon: " + samples[9].Title,
+			Body:      "Scheduled for tomorrow (medium priority).",
+			ActionURL: &inProgressURL,
+			ReadAt:    &readAt,
+		},
+	}
+	for i := range notifications {
+		if err := model.Create(ctx, &notifications[i]); err != nil {
 			return err
 		}
 	}

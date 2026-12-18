@@ -11,8 +11,11 @@ import (
 	"app/handlers/attachments"
 	"app/handlers/comments"
 	"app/handlers/dashboard"
+	"app/handlers/notificationreads"
+	"app/handlers/notifications"
 	"app/handlers/projects"
 	"app/handlers/registrations"
+	"app/handlers/reminderchecks"
 	"app/handlers/search"
 	"app/handlers/sessions"
 	"app/handlers/settings"
@@ -60,6 +63,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings", settings.Edit).Name("settings.edit")
 		route.Patch("/settings/profile", settings.UpdateProfile).Name("settings.profile.update")
 		route.Put("/settings/password", settings.UpdatePassword).Name("settings.password.update")
+
+		route.Patch("/notifications/{notification}", notifications.Update).Name("notifications.update")
+		route.Delete("/notifications/{notification}", notifications.Destroy).Name("notifications.destroy")
+		route.Post("/notifications/read-all", notificationreads.Store).Name("notifications.read_all")
+		route.Post("/reminders/check", reminderchecks.Store).Name("reminders.check")
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

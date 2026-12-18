@@ -1,18 +1,22 @@
 package bootstrap
 
 import (
+	"time"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/events"
 	"app/jobs"
 	"app/listeners"
 	"app/models"
@@ -20,6 +24,11 @@ import (
 	"app/routes"
 	"app/services"
 )
+
+type SharedNotifications struct {
+	UnreadCount int                   `json:"unread_count"`
+	Items       []models.Notification `json:"items"`
+}
 
 func Options() laravel.Options {
 	return laravel.Options{
@@ -55,11 +64,41 @@ func Options() laravel.Options {
 }
 
 func share(r *web.Request) (inertia.Props, error) {
+	user := models.CurrentUser(r)
+	var notifications any
+
+	if user != nil {
+		unreadCount, err := model.Query[models.Notification]().
+			WhereEq("user_id", user.ID).
+			WhereNull("read_at").
+			Count(r)
+		if err != nil {
+			return nil, err
+		}
+
+		items, err := model.Query[models.Notification]().
+			WhereEq("user_id", user.ID).
+			OrderByDesc("id").
+			Limit(20).
+			Get(r)
+		if err != nil {
+			return nil, err
+		}
+
+		sharedNotifs := SharedNotifications{
+			UnreadCount: int(unreadCount),
+			Items:       items,
+		}
+		notifications = inertia.Live(sharedNotifs, events.WorkspaceUpdated{UserID: user.ID}).
+			Throttle(300 * time.Millisecond)
+	}
+
 	return inertia.Props{
-		"name":   config.From(r).App.Name,
-		"status": r.Session().Get("status"),
+		"name":          config.From(r).App.Name,
+		"status":        r.Session().Get("status"),
+		"notifications": notifications,
 		"auth": inertia.Props{
-			"user": models.CurrentUser(r),
+			"user": user,
 		},
 	}, nil
 }

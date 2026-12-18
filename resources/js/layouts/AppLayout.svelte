@@ -5,6 +5,7 @@
     import CommandPalette from '@/components/CommandPalette.svelte';
     import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal.svelte';
     import LargoLogo from '@/components/LargoLogo.svelte';
+    import NotificationBell from '@/components/NotificationBell.svelte';
     import ThemeToggle from '@/components/ThemeToggle.svelte';
     import {
         openCommandPalette,
@@ -438,6 +439,9 @@
                         </span>
                     {/if}
                     <ThemeToggle />
+                    {#if user}
+                        <NotificationBell />
+                    {/if}
                     {#if actions}
                         {@render actions()}
                     {/if}

@@ -38,6 +38,12 @@
 - **Task Detail Drawer (Subtasks, Comments & File Attachments)**:
   - Slide-over drawer for each task with checklist **subtasks** (progress bar, instant completion toggle, add/delete), **comments** (with author & timestamp), and private **file attachments**.
   - Nested sub-resource route binding (`model.Related(...).FromRoute`), private disk uploads (`*web.Upload`, max 10 MB), authorized downloads (`web.DiskDownload`), and automatic file cleanup (`storage.Delete`) on attachment/task deletion.
+- **Command Palette (`⌘K`) & Keyboard Shortcuts**:
+  - Native `<dialog>` Command Palette (`⌘K` / `Ctrl+K`) with debounced quick search (`/search`) across projects, tasks, and workspace actions.
+  - Global hotkeys: `N` (new task), `G D` / `G P` / `G S` (navigation chords), `⌘B` (collapse/expand sidebar), and `?` (Keyboard Shortcuts modal).
+- **Queued Due-Date Reminders, Scheduler & Real-Time Notification Bell**:
+  - `jobs.SendTaskDueReminders` + daily scheduler (`reminders:send` at `08:00` UTC in `commands/schedule.go`) scan overdue and due-soon tasks, deduplicate within 20 hours, send `mails.TaskDueReminder` email digests, and broadcast `WorkspaceUpdated` live to connected browsers.
+  - Interactive **Notification Bell** in the workspace header backed by Inertia Live shared props (`unread_count`, mark-read, mark-all-read, dismiss, and on-demand `"Check reminders"`).
 
 ## Tech Stack
 
@@ -108,12 +114,16 @@
 | `routes/web.go` | Public, guest (`RedirectIfAuthenticated`), and authenticated (`Authenticate`) web routes |
 | `routes/channels.go` | Private WebSocket channel authorization callbacks (`workspace.{user}`) |
 | `events/` | Broadcastable domain events (`WorkspaceUpdated`) |
-| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `projects`, `tasks`, `subtasks`, `comments`, `attachments`, `settings`) |
-| `models/` | Models (`User`, `Project`, `Task`, `Subtask`, `Comment`, `Attachment`) and `auth.Ability` policies |
+| `actions/` | Reusable domain actions (`SendDueTaskReminders`) |
+| `commands/` | Console commands (`inspire`, `reminders:send`) and scheduled tasks (`commands/schedule.go`) |
+| `jobs/` | Queued background jobs (`SendTaskDueReminders`) registered in `jobs.All` |
+| `mails/` | Mailables (`TaskDueReminder`) rendered via `resources/views/mails/` |
+| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `search`, `projects`, `tasks`, `subtasks`, `comments`, `attachments`, `notifications`, `notificationreads`, `reminderchecks`, `settings`) |
+| `models/` | Models (`User`, `Project`, `Task`, `Subtask`, `Comment`, `Attachment`, `Notification`) and `auth.Ability` policies |
 | `database/` | Forward-only migrations, factories, and demo seeders |
 | `public/favicon.svg` | Largo SVG browser icon |
 | `public/images/` | Largo horizontal logo lockup (`largo-logo.svg`) and README hero banner (`largo-banner.svg`) |
-| `resources/js/` | Svelte 5 entry (`app.ts`), layouts (`AppLayout.svelte`, `AuthLayout.svelte`), components (`LargoLogo.svelte`, `TaskDetailDrawer.svelte`), and Inertia pages |
+| `resources/js/` | Svelte 5 entry (`app.ts`), layouts (`AppLayout.svelte`, `AuthLayout.svelte`), components (`LargoLogo.svelte`, `CommandPalette.svelte`, `KeyboardShortcutsModal.svelte`, `NotificationBell.svelte`, `TaskDetailDrawer.svelte`), and Inertia pages |
 | `resources/views/app.html` | Root HTML template loading Vite assets and Largo favicon/metadata |
 | `tests/feature/` | HTTP feature tests for auth, dashboard, tasks, projects, settings, and API |
 | `compose.yaml` | Local PostgreSQL 16 Docker Compose service (host port `5434`) |
