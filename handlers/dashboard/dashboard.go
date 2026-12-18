@@ -3,11 +3,13 @@ package dashboard
 import (
 	"slices"
 	"strconv"
+	"time"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/events"
 	"app/models"
 )
 
@@ -125,11 +127,13 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	liveEvent := events.WorkspaceUpdated{UserID: user.ID}
+
 	return inertia.Render("Dashboard/Index", inertia.Props{
-		"tasks":    tasks,
-		"stats":    stats,
+		"tasks":    inertia.Live(tasks, liveEvent).Throttle(300 * time.Millisecond),
+		"stats":    inertia.Live(stats, liveEvent).Throttle(300 * time.Millisecond),
 		"filters":  filters,
-		"projects": projects,
+		"projects": inertia.Live(projects, liveEvent).Throttle(300 * time.Millisecond),
 		"colors":   models.ProjectColors,
 	})
 }

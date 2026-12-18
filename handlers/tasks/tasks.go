@@ -2,13 +2,16 @@ package tasks
 
 import (
 	"go.laravel.com/auth"
+	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/events"
 	"app/models"
 )
 
@@ -87,6 +90,14 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
+		UserID: user.ID,
+		Entity: "task",
+		Action: "created",
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	inertia.Flash(r, "toast", "Task created.")
 
 	return web.RedirectRoute("dashboard")
@@ -118,6 +129,14 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
+		UserID: form.userID,
+		Entity: "task",
+		Action: "updated",
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	inertia.Flash(r, "toast", "Task updated.")
 
 	return web.Back()
@@ -134,6 +153,14 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if err := model.Delete(r, &task); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
+		UserID: models.CurrentUser(r).ID,
+		Entity: "task",
+		Action: "deleted",
+	}); err != nil {
 		return web.Fail(err)
 	}
 

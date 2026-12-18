@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Form, Link, usePage } from '@inertiajs/svelte';
+    import { echoIsConfigured, useConnectionStatus } from '@laravel/echo-svelte';
     import type { Snippet } from 'svelte';
     import type { SharedProps } from '@/types';
 
@@ -17,6 +18,11 @@
     let dismissedFlash = $state<string | null>(null);
 
     const user = $derived(page.props.auth?.user ?? null);
+
+    const getConnectionStatus = echoIsConfigured()
+        ? useConnectionStatus()
+        : () => 'disconnected' as const;
+    const connectionStatus = $derived(getConnectionStatus());
 
     const rawToast = $derived(
         typeof page.flash?.toast === 'string'
@@ -180,11 +186,40 @@
                         {/if}
                     </div>
                 </div>
-                {#if actions}
-                    <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2">
+                    {#if user}
+                        <span
+                            title={`WebSocket status: ${connectionStatus}`}
+                            class={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium sm:inline-flex ${
+                                connectionStatus === 'connected'
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                    : connectionStatus === 'connecting' || connectionStatus === 'reconnecting'
+                                      ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300'
+                                      : 'border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400'
+                            }`}
+                        >
+                            <span
+                                class={`h-1.5 w-1.5 rounded-full ${
+                                    connectionStatus === 'connected'
+                                        ? 'animate-pulse bg-emerald-500'
+                                        : connectionStatus === 'connecting' || connectionStatus === 'reconnecting'
+                                          ? 'bg-amber-500'
+                                          : 'bg-zinc-400'
+                                }`}
+                            ></span>
+                            <span>
+                                {connectionStatus === 'connected'
+                                    ? 'Live'
+                                    : connectionStatus === 'connecting' || connectionStatus === 'reconnecting'
+                                      ? 'Connecting'
+                                      : 'Offline'}
+                            </span>
+                        </span>
+                    {/if}
+                    {#if actions}
                         {@render actions()}
-                    </div>
-                {/if}
+                    {/if}
+                </div>
             </div>
         </header>
 

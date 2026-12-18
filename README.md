@@ -20,13 +20,18 @@ A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](http
   - Interactive 3-column **Kanban Board** (`To Do`, `In Progress`, `Done`) with HTML5 drag-and-drop, optimistic UI updates, and per-column quick-add.
   - Toggleable **List View** alongside live KPI cards, completion progress bar, project filter pills, search, status, and priority filters.
   - Task CRUD protected by ownership policies (`UpdateTask`, `DeleteTask`) and scoped project validation (`model.Exists`).
+- **Real-Time Workspace Sync (WebSockets / Reverb)**:
+  - Live syncing across browser tabs via Laravel Go's built-in **Reverb** WebSocket server (`reverb:start` on port `8085`), **Inertia v3 Live Props** (`inertia.Live`), and **`@laravel/echo-svelte`**.
+  - Private per-user channel authorization (`private-workspace.{user}`) in `routes/channels.go`, excluding the originating tab via `broadcast.ToOthers(r)` + `X-Socket-ID`.
+  - Live WebSocket connection status indicator (`Live` / `Connecting` / `Offline`) in the workspace header.
 
 ## Tech Stack
 
 - **Backend**: Go 1.27+, Laravel for Go (`go.laravel.com v0.4.0`)
 - **Database**: PostgreSQL 16 (via Docker Compose)
+- **Realtime**: Built-in Go Reverb WebSocket server (`ws://127.0.0.1:8085`), `@laravel/echo-svelte`, `pusher-js`
 - **Frontend**: Svelte 5 (Runes + Snippets), `@inertiajs/svelte` v3, TypeScript, Tailwind CSS v4, Vite Plus
-- **Testing**: `go.laravel.com/laraveltest` with `RefreshDatabase` per-test transaction isolation
+- **Testing**: `go.laravel.com/laraveltest` (`RefreshDatabase`, `broadcasttest`)
 
 ## Prerequisites
 
@@ -51,7 +56,7 @@ A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](http
    go run . key:generate
    ```
 
-   `.env.example` is preconfigured for the Docker Compose PostgreSQL service on port `5434` (`postgres://postgres:postgres@127.0.0.1:5434/laravel_go`).
+   `.env.example` is preconfigured for the Docker Compose PostgreSQL service on port `5434` (`postgres://postgres:postgres@127.0.0.1:5434/laravel_go`) and the local Reverb WebSocket server on port `8085`.
 
 3. **Start PostgreSQL**
 
@@ -72,7 +77,7 @@ A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](http
    npm run dev
    ```
 
-   This starts the Go web server (`http://localhost:8000`, with Air hot-reload), the database queue worker, and the Vite dev server concurrently.
+   This starts the Go web server (`http://localhost:8000`, with Air hot-reload), the database queue worker, the local Reverb WebSocket server (`ws://127.0.0.1:8085`), and the Vite dev server concurrently.
 
 6. **Sign in**
 
@@ -87,6 +92,8 @@ A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](http
 | --- | --- |
 | `bootstrap/app.go` | Application options, middleware (`auth.Session`, `inertia.Middleware`), shared Inertia props, drivers |
 | `routes/web.go` | Public, guest (`RedirectIfAuthenticated`), and authenticated (`Authenticate`) web routes |
+| `routes/channels.go` | Private WebSocket channel authorization callbacks (`workspace.{user}`) |
+| `events/` | Broadcastable domain events (`WorkspaceUpdated`) |
 | `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `projects`, `tasks`, `settings`) |
 | `models/` | Models (`User`, `Project`, `Task`) and `auth.Ability` authorization policies |
 | `database/` | Forward-only migrations, factories, and demo seeders |

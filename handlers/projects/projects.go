@@ -1,14 +1,19 @@
 package projects
 
 import (
+	"time"
+
 	"go.laravel.com/auth"
+	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/events"
 	"app/models"
 )
 
@@ -59,7 +64,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Projects/Index", inertia.Props{
-		"projects": items,
+		"projects": inertia.Live(items, events.WorkspaceUpdated{UserID: user.ID}).Throttle(300 * time.Millisecond),
 		"colors":   models.ProjectColors,
 	})
 }
@@ -84,6 +89,14 @@ func Store(r *web.Request) *web.Response {
 		Color:       color,
 	}
 	if err := model.Create(r, &project); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
+		UserID: user.ID,
+		Entity: "project",
+		Action: "created",
+	}); err != nil {
 		return web.Fail(err)
 	}
 
@@ -118,6 +131,14 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
+		UserID: form.userID,
+		Entity: "project",
+		Action: "updated",
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	inertia.Flash(r, "toast", "Project updated.")
 
 	return web.Back()
@@ -134,6 +155,14 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if err := model.Delete(r, &project); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
+		UserID: models.CurrentUser(r).ID,
+		Entity: "project",
+		Action: "deleted",
+	}); err != nil {
 		return web.Fail(err)
 	}
 

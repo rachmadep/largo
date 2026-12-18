@@ -1,7 +1,19 @@
 import '../css/app.css';
-import { createInertiaApp } from '@inertiajs/svelte';
+import { createInertiaApp, socketId } from '@inertiajs/svelte';
+import { echo } from '@inertiajs/svelte/echo';
+import { configureEcho, echo as resolveEcho, echoIsConfigured } from '@laravel/echo-svelte';
+
+if (typeof window !== 'undefined' && import.meta.env.VITE_REVERB_APP_KEY) {
+    configureEcho({
+        broadcaster: 'reverb',
+        namespace: false,
+    });
+
+    socketId.resolveUsing(() => (echoIsConfigured() ? resolveEcho().socketId() : undefined));
+}
 
 void createInertiaApp({
+    live: echoIsConfigured() ? echo() : undefined,
     serverHead: true,
     progress: {
         color: '#F53003',
