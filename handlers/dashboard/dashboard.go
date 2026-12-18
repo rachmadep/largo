@@ -61,19 +61,43 @@ func Show(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 
-	projects, err := model.Query[models.Project]().
-		WhereEq("user_id", user.ID).
-		WithCount("tasks").
-		OrderBy("name").
-		OrderBy("id").
-		Get(r)
+	accessibleIDs, err := models.AccessibleProjectIDs(r, user.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	statsQuery := model.Query[models.Task]().WhereEq("user_id", user.ID)
+	projects := []models.Project{}
+	if len(accessibleIDs) > 0 {
+		projects, err = model.Query[models.Project]().
+			WhereIn("id", accessibleIDs).
+			With("user").
+			WithWhere("members", func(q *model.Builder[models.ProjectMember]) *model.Builder[models.ProjectMember] {
+				return q.With("user").OrderBy("id")
+			}).
+			WithCount("tasks").
+			OrderBy("name").
+			OrderBy("id").
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	scopeQuery := func(q *model.Builder[models.Task]) *model.Builder[models.Task] {
+		if len(accessibleIDs) == 0 {
+			return q.WhereEq("user_id", user.ID)
+		}
+		return q.WhereGroup(func(g *model.Builder[models.Task]) *model.Builder[models.Task] {
+			return g.WhereEq("user_id", user.ID).
+				OrWhereGroup(func(g *model.Builder[models.Task]) *model.Builder[models.Task] {
+					return g.WhereIn("project_id", accessibleIDs)
+				})
+		})
+	}
+
+	statsQuery := scopeQuery(model.Query[models.Task]())
 	if filters.ProjectID == "none" {
-		statsQuery = statsQuery.WhereNull("project_id")
+		statsQuery = statsQuery.WhereEq("user_id", user.ID).WhereNull("project_id")
 	} else if parsedProjectID > 0 {
 		statsQuery = statsQuery.WhereEq("project_id", parsedProjectID)
 	}
@@ -98,13 +122,12 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
-	query := model.Query[models.Task]().
-		WhereEq("user_id", user.ID).
+	query := scopeQuery(model.Query[models.Task]()).
 		WhereEqIf(filters.Status != "", "status", filters.Status).
 		WhereEqIf(filters.Priority != "", "priority", filters.Priority)
 
 	if filters.ProjectID == "none" {
-		query = query.WhereNull("project_id")
+		query = query.WhereEq("user_id", user.ID).WhereNull("project_id")
 	} else if parsedProjectID > 0 {
 		query = query.WhereEq("project_id", parsedProjectID)
 	}
@@ -119,7 +142,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	tasks, err := query.
-		With("project").
+		With("project", "assignee").
 		WithWhere("subtasks", func(q *model.Builder[models.Subtask]) *model.Builder[models.Subtask] {
 			return q.OrderBy("id")
 		}).

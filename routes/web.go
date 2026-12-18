@@ -13,6 +13,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/notificationreads"
 	"app/handlers/notifications"
+	"app/handlers/projectmembers"
 	"app/handlers/projects"
 	"app/handlers/registrations"
 	"app/handlers/reminderchecks"
@@ -44,6 +45,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/projects", projects.Store).Name("projects.store")
 		route.Patch("/projects/{project}", projects.Update).Name("projects.update")
 		route.Delete("/projects/{project}", projects.Destroy).Name("projects.destroy")
+		route.Post("/projects/{project}/members", projectmembers.Store).Name("projects.members.store")
+		route.Patch("/projects/{project}/members/{member}", projectmembers.Update).Name("projects.members.update")
+		route.Delete("/projects/{project}/members/{member}", projectmembers.Destroy).Name("projects.members.destroy")
 
 		route.Post("/tasks", tasks.Store).Name("tasks.store")
 		route.Patch("/tasks/{task}", tasks.Update).Name("tasks.update")

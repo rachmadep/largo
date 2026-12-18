@@ -46,7 +46,11 @@ func database(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return seedNadiaWorkspace(ctx, nadiaUser)
+	if err := seedNadiaWorkspace(ctx, nadiaUser); err != nil {
+		return err
+	}
+
+	return seedSharedCollaboration(ctx, demoUser, nadiaUser)
 }
 
 func ensureUser(ctx context.Context, name, email, password string) (models.User, error) {
@@ -736,6 +740,69 @@ func seedNadiaWorkspace(ctx context.Context, user models.User) error {
 	for i := range comments {
 		if err := model.Create(ctx, &comments[i]); err != nil {
 			return err
+		}
+	}
+
+	return nil
+}
+
+func seedSharedCollaboration(ctx context.Context, demoUser, nadiaUser models.User) error {
+	sharedSpecs := []struct {
+		ProjectName string
+		Role        string
+	}{
+		{ProjectName: "Design System & UI", Role: models.ProjectRoleAdmin},
+		{ProjectName: "Real-Time Sync", Role: models.ProjectRoleMember},
+	}
+
+	for _, spec := range sharedSpecs {
+		project, err := model.Query[models.Project]().
+			WhereEq("user_id", demoUser.ID).
+			WhereEq("name", spec.ProjectName).
+			First(ctx)
+		if err != nil {
+			if db.IsNotFound(err) {
+				continue
+			}
+			return err
+		}
+
+		existingMember, err := model.Query[models.ProjectMember]().
+			WhereEq("project_id", project.ID).
+			WhereEq("user_id", nadiaUser.ID).
+			Count(ctx)
+		if err != nil {
+			return err
+		}
+		if existingMember == 0 {
+			member := models.ProjectMember{
+				ProjectID: project.ID,
+				UserID:    nadiaUser.ID,
+				Role:      spec.Role,
+			}
+			if err := model.Create(ctx, &member); err != nil {
+				return err
+			}
+		}
+
+		tasks, err := model.Query[models.Task]().
+			WhereEq("project_id", project.ID).
+			OrderBy("id").
+			Get(ctx)
+		if err != nil {
+			return err
+		}
+		for i, task := range tasks {
+			if task.AssigneeID != nil {
+				continue
+			}
+			assigneeID := demoUser.ID
+			if i%2 == 1 {
+				assigneeID = nadiaUser.ID
+			}
+			if err := model.Update(ctx, &task, db.Values{"assignee_id": assigneeID}); err != nil {
+				return err
+			}
 		}
 	}
 

@@ -44,24 +44,24 @@ func TestSendTaskDueRemindersJobCreatesNotificationsSendsEmailAndDeduplicates(t 
 	tomorrow := now.AddDate(0, 0, 1).Format("2006-01-02")
 	nextWeek := now.AddDate(0, 0, 7).Format("2006-01-02")
 
-	overdueTask := client.Create(factories.Task.For(user), func(task *models.Task) {
+	overdueTask := client.Create(factories.Task.For(user, "user"), func(task *models.Task) {
 		task.Title = "Fix expired SSL cert"
 		task.Status = models.TaskStatusInProgress
 		task.Priority = models.TaskPriorityHigh
 		task.DueDate = &yesterday
 	})
-	dueSoonTask := client.Create(factories.Task.For(user), func(task *models.Task) {
+	dueSoonTask := client.Create(factories.Task.For(user, "user"), func(task *models.Task) {
 		task.Title = "Review sprint PRs"
 		task.Status = models.TaskStatusTodo
 		task.Priority = models.TaskPriorityMedium
 		task.DueDate = &tomorrow
 	})
-	client.Create(factories.Task.For(user), func(task *models.Task) {
+	client.Create(factories.Task.For(user, "user"), func(task *models.Task) {
 		task.Title = "Already finished overdue task"
 		task.Status = models.TaskStatusDone
 		task.DueDate = &yesterday
 	})
-	client.Create(factories.Task.For(user), func(task *models.Task) {
+	client.Create(factories.Task.For(user, "user"), func(task *models.Task) {
 		task.Title = "Future task next week"
 		task.Status = models.TaskStatusTodo
 		task.DueDate = &nextWeek

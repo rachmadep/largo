@@ -177,7 +177,11 @@
                                             ? 'bg-zinc-300 dark:bg-zinc-700'
                                             : item.kind === 'task_overdue'
                                               ? 'bg-rose-500'
-                                              : 'bg-amber-500'
+                                              : item.kind === 'project_invited'
+                                                ? 'bg-indigo-500'
+                                                : item.kind === 'task_assigned'
+                                                  ? 'bg-sky-500'
+                                                  : 'bg-amber-500'
                                     }`}
                                 ></span>
 
@@ -187,10 +191,20 @@
                                             class={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                                                 item.kind === 'task_overdue'
                                                     ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                                                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                                    : item.kind === 'project_invited'
+                                                      ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                                                      : item.kind === 'task_assigned'
+                                                        ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                                                        : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                                             }`}
                                         >
-                                            {item.kind === 'task_overdue' ? 'Overdue' : 'Due Soon'}
+                                            {item.kind === 'task_overdue'
+                                                ? 'Overdue'
+                                                : item.kind === 'project_invited'
+                                                  ? 'Invite'
+                                                  : item.kind === 'task_assigned'
+                                                    ? 'Assigned'
+                                                    : 'Due Soon'}
                                         </span>
                                         <span class="text-[11px] text-zinc-400 dark:text-zinc-500">
                                             {formatRelativeTime(item.created_at)}

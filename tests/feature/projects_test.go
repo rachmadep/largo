@@ -31,7 +31,7 @@ func TestUsersSeeOnlyTheirProjectsWithTaskCounts(t *testing.T) {
 		p.Name = "Secret Project"
 	})
 
-	client.CreateMany(2, factories.Task.For(user).For(project))
+	client.CreateMany(2, factories.Task.For(user, "user").For(project))
 
 	client.ActingAs(&user).
 		Get("/projects").
@@ -68,7 +68,7 @@ func TestUsersCanCreateUpdateAndDeleteProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	task := client.Create(factories.Task.For(user).For(project), func(tk *models.Task) {
+	task := client.Create(factories.Task.For(user, "user").For(project), func(tk *models.Task) {
 		tk.Title = "Keep me after project delete"
 	})
 

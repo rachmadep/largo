@@ -26,6 +26,7 @@ type Task struct {
 	ID          int64     `json:"id"`
 	UserID      int64     `json:"user_id"`
 	ProjectID   *int64    `json:"project_id"`
+	AssigneeID  *int64    `json:"assignee_id"`
 	Title       string    `json:"title"`
 	Description *string   `json:"description"`
 	Status      string    `json:"status" db:",default"`
@@ -36,25 +37,44 @@ type Task struct {
 
 	User        *User        `json:"user,omitzero" model:"belongs_to"`
 	Project     *Project     `json:"project,omitzero" model:"belongs_to"`
+	Assignee    *User        `json:"assignee,omitzero" model:"belongs_to"`
 	Subtasks    []Subtask    `json:"subtasks,omitzero" model:"has_many"`
 	Comments    []Comment    `json:"comments,omitzero" model:"has_many"`
 	Attachments []Attachment `json:"attachments,omitzero" model:"has_many"`
 }
 
 func ViewTask(task *Task) auth.Ability[User] {
-	return func(_ context.Context, user *User) error {
-		return auth.Allow(user.ID == task.UserID)
+	return func(ctx context.Context, user *User) error {
+		if user.ID == task.UserID {
+			return auth.Allow(true)
+		}
+		if task.ProjectID == nil {
+			return auth.Allow(false)
+		}
+		allowed, err := CanAccessProjectID(ctx, *task.ProjectID, user.ID)
+		if err != nil {
+			return err
+		}
+		return auth.Allow(allowed)
 	}
 }
 
 func UpdateTask(task *Task) auth.Ability[User] {
-	return func(_ context.Context, user *User) error {
-		return auth.Allow(user.ID == task.UserID)
-	}
+	return ViewTask(task)
 }
 
 func DeleteTask(task *Task) auth.Ability[User] {
-	return func(_ context.Context, user *User) error {
-		return auth.Allow(user.ID == task.UserID)
+	return func(ctx context.Context, user *User) error {
+		if user.ID == task.UserID {
+			return auth.Allow(true)
+		}
+		if task.ProjectID == nil {
+			return auth.Allow(false)
+		}
+		allowed, err := CanManageProjectID(ctx, *task.ProjectID, user.ID)
+		if err != nil {
+			return err
+		}
+		return auth.Allow(allowed)
 	}
 }

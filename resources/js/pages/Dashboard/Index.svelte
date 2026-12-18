@@ -1,9 +1,11 @@
 <script lang="ts">
     import { Form, Link, router, usePage } from '@inertiajs/svelte';
+    import ProjectMembersModal from '@/components/ProjectMembersModal.svelte';
+    import ProjectPresence from '@/components/ProjectPresence.svelte';
     import TaskDetailDrawer from '@/components/TaskDetailDrawer.svelte';
     import AppLayout from '@/layouts/AppLayout.svelte';
     import { getProjectColorStyle } from '@/lib/projectColors';
-    import type { Project, SharedProps, Task, TaskFilters, TaskPriority, TaskStats, TaskStatus } from '@/types';
+    import type { Project, SharedProps, Task, TaskFilters, TaskPriority, TaskStats, TaskStatus, User } from '@/types';
 
     interface Props {
         tasks: Task[];
@@ -29,6 +31,9 @@
     let modalOpen = $state(false);
     let editingTask = $state<Task | null>(null);
     let modalDefaultStatus = $state<TaskStatus>('todo');
+    let modalProjectId = $state('');
+    let modalAssigneeId = $state('');
+    let membersModalProjectId = $state<number | null>(null);
     let selectedTaskId = $state<number | null>(null);
     let deletingId = $state<number | null>(null);
 
@@ -158,6 +163,10 @@
             : null,
     );
 
+    const membersModalProject = $derived(
+        membersModalProjectId ? (projects.find((p) => p.id === membersModalProjectId) ?? null) : null,
+    );
+
     const modalDefaultProjectId = $derived(
         editingTask
             ? editingTask.project_id
@@ -167,6 +176,37 @@
               ? filters.project_id
               : '',
     );
+
+    const modalAssignees = $derived.by(() => {
+        const list: User[] = [];
+        const seen = new Set<number>();
+        const pushUser = (candidate?: User | null) => {
+            if (candidate && !seen.has(candidate.id)) {
+                seen.add(candidate.id);
+                list.push(candidate);
+            }
+        };
+
+        const project = modalProjectId ? projects.find((p) => String(p.id) === modalProjectId) : null;
+        if (project) {
+            pushUser(project.user);
+            for (const member of project.members ?? []) {
+                pushUser(member.user);
+            }
+        } else {
+            pushUser(user);
+        }
+        return list;
+    });
+
+    function userInitials(name?: string | null): string {
+        return (name ?? 'U')
+            .split(' ')
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((part) => part[0]?.toUpperCase() ?? '')
+            .join('');
+    }
 
     function tasksForColumn(status: TaskStatus): Task[] {
         return displayedTasks.filter((task) => task.status === status);
@@ -211,12 +251,16 @@
     function openCreateModal(defaultStatus: TaskStatus = 'todo') {
         editingTask = null;
         modalDefaultStatus = defaultStatus;
+        modalProjectId = filters.project_id && filters.project_id !== 'none' ? filters.project_id : '';
+        modalAssigneeId = '';
         modalOpen = true;
     }
 
     function openEditModal(task: Task) {
         editingTask = task;
         modalDefaultStatus = task.status;
+        modalProjectId = task.project_id ? String(task.project_id) : '';
+        modalAssigneeId = task.assignee_id ? String(task.assignee_id) : '';
         modalOpen = true;
     }
 
@@ -340,6 +384,17 @@
     description={activeProject?.description ?? (user ? `Welcome back, ${user.name}` : 'Calm momentum for real-time work.')}
 >
     {#snippet actions()}
+        {#if activeProject}
+            <ProjectPresence projectId={activeProject.id} />
+            <button
+                type="button"
+                onclick={() => (membersModalProjectId = activeProject.id)}
+                class="hidden items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs transition hover:bg-zinc-50 sm:inline-flex dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+                Members ({1 + (activeProject.members?.length ?? 0)})
+            </button>
+        {/if}
+
         <div class="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-700 dark:bg-zinc-900">
             <button
                 type="button"
@@ -669,6 +724,17 @@
                                         >
                                             {PRIORITY_LABELS[task.priority]}
                                         </span>
+                                        {#if task.assignee}
+                                            <span
+                                                title={`Assigned to ${task.assignee.name}`}
+                                                class="ml-auto inline-flex items-center gap-1 rounded-full border border-indigo-200/80 bg-indigo-50/70 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                                            >
+                                                <span class="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-indigo-600 text-[8px] font-bold text-white">
+                                                    {userInitials(task.assignee.name)}
+                                                </span>
+                                                <span class="max-w-[84px] truncate">{task.assignee.name}</span>
+                                            </span>
+                                        {/if}
                                     </div>
 
                                     <button
@@ -846,6 +912,14 @@
                                         Due {task.due_date}
                                     </span>
                                 {/if}
+                                {#if task.assignee}
+                                    <span class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50/70 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                        <span class="flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[9px] font-bold text-white">
+                                            {userInitials(task.assignee.name)}
+                                        </span>
+                                        {task.assignee.name}
+                                    </span>
+                                {/if}
                             </div>
 
                             <button
@@ -974,27 +1048,60 @@
                                 {/if}
                             </div>
 
-                            <div>
-                                <label
-                                    for="task-project"
-                                    class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                                >
-                                    Project / Category
-                                </label>
-                                <select
-                                    id="task-project"
-                                    name="project_id"
-                                    value={modalDefaultProjectId}
-                                    class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                                >
-                                    <option value="">Uncategorized</option>
-                                    {#each projects as project (project.id)}
-                                        <option value={String(project.id)}>{project.name}</option>
-                                    {/each}
-                                </select>
-                                {#if errors.project_id}
-                                    <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.project_id}</p>
-                                {/if}
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label
+                                        for="task-project"
+                                        class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                                    >
+                                        Project / Category
+                                    </label>
+                                    <select
+                                        id="task-project"
+                                        name="project_id"
+                                        bind:value={modalProjectId}
+                                        onchange={() => {
+                                            if (
+                                                modalAssigneeId &&
+                                                !modalAssignees.some((u) => String(u.id) === modalAssigneeId)
+                                            ) {
+                                                modalAssigneeId = '';
+                                            }
+                                        }}
+                                        class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                    >
+                                        <option value="">Uncategorized</option>
+                                        {#each projects as project (project.id)}
+                                            <option value={String(project.id)}>{project.name}</option>
+                                        {/each}
+                                    </select>
+                                    {#if errors.project_id}
+                                        <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.project_id}</p>
+                                    {/if}
+                                </div>
+
+                                <div>
+                                    <label
+                                        for="task-assignee"
+                                        class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                                    >
+                                        Assignee
+                                    </label>
+                                    <select
+                                        id="task-assignee"
+                                        name="assignee_id"
+                                        bind:value={modalAssigneeId}
+                                        class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                    >
+                                        <option value="">Unassigned</option>
+                                        {#each modalAssignees as person (person.id)}
+                                            <option value={String(person.id)}>{person.name}</option>
+                                        {/each}
+                                    </select>
+                                    {#if errors.assignee_id}
+                                        <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.assignee_id}</p>
+                                    {/if}
+                                </div>
                             </div>
 
                             <div>
@@ -1108,10 +1215,18 @@
     {#if selectedTask}
         <TaskDetailDrawer
             task={selectedTask}
+            {projects}
+            currentUser={user}
             onClose={() => (selectedTaskId = null)}
             onEdit={(task) => openEditModal(task)}
             onDelete={(task) => handleDelete(task)}
             onStatusChange={(task, nextStatus) => moveTaskToStatus(task, nextStatus)}
         />
     {/if}
+
+    <ProjectMembersModal
+        project={membersModalProject}
+        currentUserId={user?.id ?? null}
+        onClose={() => (membersModalProjectId = null)}
+    />
 </AppLayout>

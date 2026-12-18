@@ -44,6 +44,11 @@
 - **Queued Due-Date Reminders, Scheduler & Real-Time Notification Bell**:
   - `jobs.SendTaskDueReminders` + daily scheduler (`reminders:send` at `08:00` UTC in `commands/schedule.go`) scan overdue and due-soon tasks, deduplicate within 20 hours, send `mails.TaskDueReminder` email digests, and broadcast `WorkspaceUpdated` live to connected browsers.
   - Interactive **Notification Bell** in the workspace header backed by Inertia Live shared props (`unread_count`, mark-read, mark-all-read, dismiss, and on-demand `"Check reminders"`).
+- **Shared Workspaces, Member Invites, Task Assignees & Live Presence**:
+  - Invite collaborators by email (`member` / `admin`) via **Project Members** modal, manage roles, or leave shared projects (`project_members` table).
+  - Assign tasks to project collaborators from the Task modal or inline inside the Task Detail Drawer (automatically creating `task_assigned` / `project_invited` notifications).
+  - Role-based authorization (`owner` / `admin` / `member`) across projects, tasks, subtasks, comments, and private attachments, synced in real time across collaborators.
+  - **Live Presence** indicator on filtered project boards powered by Reverb Presence Channels (`presence-project.{id}`).
 
 ## Tech Stack
 
@@ -118,12 +123,12 @@
 | `commands/` | Console commands (`inspire`, `reminders:send`) and scheduled tasks (`commands/schedule.go`) |
 | `jobs/` | Queued background jobs (`SendTaskDueReminders`) registered in `jobs.All` |
 | `mails/` | Mailables (`TaskDueReminder`) rendered via `resources/views/mails/` |
-| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `search`, `projects`, `tasks`, `subtasks`, `comments`, `attachments`, `notifications`, `notificationreads`, `reminderchecks`, `settings`) |
-| `models/` | Models (`User`, `Project`, `Task`, `Subtask`, `Comment`, `Attachment`, `Notification`) and `auth.Ability` policies |
+| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `search`, `projects`, `projectmembers`, `tasks`, `subtasks`, `comments`, `attachments`, `notifications`, `notificationreads`, `reminderchecks`, `settings`) |
+| `models/` | Models (`User`, `Project`, `ProjectMember`, `Task`, `Subtask`, `Comment`, `Attachment`, `Notification`) and `auth.Ability` policies |
 | `database/` | Forward-only migrations, factories, and demo seeders |
 | `public/favicon.svg` | Largo SVG browser icon |
 | `public/images/` | Largo horizontal logo lockup (`largo-logo.svg`) and README hero banner (`largo-banner.svg`) |
-| `resources/js/` | Svelte 5 entry (`app.ts`), layouts (`AppLayout.svelte`, `AuthLayout.svelte`), components (`LargoLogo.svelte`, `CommandPalette.svelte`, `KeyboardShortcutsModal.svelte`, `NotificationBell.svelte`, `TaskDetailDrawer.svelte`), and Inertia pages |
+| `resources/js/` | Svelte 5 entry (`app.ts`), layouts (`AppLayout.svelte`, `AuthLayout.svelte`), components (`LargoLogo.svelte`, `CommandPalette.svelte`, `KeyboardShortcutsModal.svelte`, `NotificationBell.svelte`, `ProjectMembersModal.svelte`, `ProjectPresence.svelte`, `TaskDetailDrawer.svelte`), and Inertia pages |
 | `resources/views/app.html` | Root HTML template loading Vite assets and Largo favicon/metadata |
 | `tests/feature/` | HTTP feature tests for auth, dashboard, tasks, projects, settings, and API |
 | `compose.yaml` | Local PostgreSQL 16 Docker Compose service (host port `5434`) |

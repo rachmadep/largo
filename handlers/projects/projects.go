@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/events"
 	"app/models"
 )
@@ -38,13 +39,13 @@ type UpdateProject struct {
 	Description validation.Sometimes[*string] `json:"description"`
 	Color       validation.Sometimes[string]  `json:"color"`
 
-	userID  int64
+	ownerID int64
 	project *models.Project
 }
 
 func (f *UpdateProject) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Bail, rule.Required, rule.Max(100), model.Unique[models.Project]().Where("user_id", f.userID).Ignore(f.project)),
+		rule.Field(&f.Name, rule.Bail, rule.Required, rule.Max(100), model.Unique[models.Project]().Where("user_id", f.ownerID).Ignore(f.project)),
 		rule.Field(&f.Description, rule.Max(500)),
 		rule.Field(&f.Color, rule.Required, rule.In(models.ProjectColors...)),
 	)
@@ -53,14 +54,26 @@ func (f *UpdateProject) Rules() validation.Rules {
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 
-	items, err := model.Query[models.Project]().
-		WhereEq("user_id", user.ID).
-		WithCount("tasks").
-		OrderBy("name").
-		OrderBy("id").
-		Get(r)
+	accessibleIDs, err := models.AccessibleProjectIDs(r, user.ID)
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	items := []models.Project{}
+	if len(accessibleIDs) > 0 {
+		items, err = model.Query[models.Project]().
+			WhereIn("id", accessibleIDs).
+			With("user").
+			WithWhere("members", func(q *model.Builder[models.ProjectMember]) *model.Builder[models.ProjectMember] {
+				return q.With("user").OrderBy("id")
+			}).
+			WithCount("tasks").
+			OrderBy("name").
+			OrderBy("id").
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	return inertia.Render("Projects/Index", inertia.Props{
@@ -116,7 +129,7 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	form := UpdateProject{
-		userID:  models.CurrentUser(r).ID,
+		ownerID: project.UserID,
 		project: &project,
 	}
 	if err := r.ValidateInto(&form); err != nil {
@@ -131,11 +144,11 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
-		UserID: form.userID,
-		Entity: "project",
-		Action: "updated",
-	}); err != nil {
+	participants, _ := models.ProjectParticipantIDs(r, project.ID)
+	if len(participants) == 0 {
+		participants = []int64{models.CurrentUser(r).ID}
+	}
+	if err := actions.BroadcastWorkspaceSync(broadcast.ToOthers(r), participants, "project", "updated"); err != nil {
 		return web.Fail(err)
 	}
 
@@ -154,15 +167,16 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	participants, _ := models.ProjectParticipantIDs(r, project.ID)
+	if len(participants) == 0 {
+		participants = []int64{models.CurrentUser(r).ID}
+	}
+
 	if err := model.Delete(r, &project); err != nil {
 		return web.Fail(err)
 	}
 
-	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
-		UserID: models.CurrentUser(r).ID,
-		Entity: "project",
-		Action: "deleted",
-	}); err != nil {
+	if err := actions.BroadcastWorkspaceSync(broadcast.ToOthers(r), participants, "project", "deleted"); err != nil {
 		return web.Fail(err)
 	}
 

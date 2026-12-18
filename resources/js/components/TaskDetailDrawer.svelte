@@ -1,17 +1,19 @@
 <script lang="ts">
     import { Form, router } from '@inertiajs/svelte';
     import { getProjectColorStyle } from '@/lib/projectColors';
-    import type { Attachment, Comment, Subtask, Task, TaskPriority, TaskStatus } from '@/types';
+    import type { Attachment, Comment, Project, Subtask, Task, TaskPriority, TaskStatus, User } from '@/types';
 
     interface Props {
         task: Task;
+        projects: Project[];
+        currentUser: User | null;
         onClose: () => void;
         onEdit: (task: Task) => void;
         onDelete: (task: Task) => void;
         onStatusChange: (task: Task, status: TaskStatus) => void;
     }
 
-    let { task, onClose, onEdit, onDelete, onStatusChange }: Props = $props();
+    let { task, projects, currentUser, onClose, onEdit, onDelete, onStatusChange }: Props = $props();
 
     const subtasks = $derived(task.subtasks ?? []);
     const comments = $derived(task.comments ?? []);
@@ -23,6 +25,38 @@
     );
 
     const projectStyle = $derived(task.project ? getProjectColorStyle(task.project.color) : null);
+
+    const availableAssignees = $derived.by(() => {
+        const list: User[] = [];
+        const seen = new Set<number>();
+        const pushUser = (candidate?: User | null) => {
+            if (candidate && !seen.has(candidate.id)) {
+                seen.add(candidate.id);
+                list.push(candidate);
+            }
+        };
+
+        const project = task.project_id ? projects.find((p) => p.id === task.project_id) : null;
+        if (project) {
+            pushUser(project.user);
+            for (const member of project.members ?? []) {
+                pushUser(member.user);
+            }
+        } else {
+            pushUser(currentUser);
+        }
+        pushUser(task.assignee);
+        return list;
+    });
+
+    function changeAssignee(nextValue: string) {
+        const nextID = nextValue ? Number(nextValue) : null;
+        router.patch(
+            `/tasks/${task.id}`,
+            { assignee_id: nextID },
+            { preserveScroll: true, preserveState: true },
+        );
+    }
 
     const PRIORITY_STYLES: Record<TaskPriority, string> = {
         low: 'border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400',
@@ -157,21 +191,40 @@
     <div class="flex-1 space-y-7 overflow-y-auto px-6 py-5">
         <!-- Quick Controls & Description -->
         <section class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <label for="drawer-status" class="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                        Status
-                    </label>
-                    <select
-                        id="drawer-status"
-                        value={task.status}
-                        onchange={(e) => onStatusChange(task, e.currentTarget.value as TaskStatus)}
-                        class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                    >
-                        <option value="todo">To Do</option>
-                        <option value="in_progress">In Progress</option>
-                        <option value="done">Done</option>
-                    </select>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <label for="drawer-status" class="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            Status
+                        </label>
+                        <select
+                            id="drawer-status"
+                            value={task.status}
+                            onchange={(e) => onStatusChange(task, e.currentTarget.value as TaskStatus)}
+                            class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                        >
+                            <option value="todo">To Do</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="done">Done</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <label for="drawer-assignee" class="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            Assignee
+                        </label>
+                        <select
+                            id="drawer-assignee"
+                            value={task.assignee_id ? String(task.assignee_id) : ''}
+                            onchange={(e) => changeAssignee(e.currentTarget.value)}
+                            class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                        >
+                            <option value="">Unassigned</option>
+                            {#each availableAssignees as person (person.id)}
+                                <option value={String(person.id)}>{person.name}</option>
+                            {/each}
+                        </select>
+                    </div>
                 </div>
 
                 <div class="flex items-center gap-2">

@@ -1,6 +1,7 @@
 export type TaskStatus = 'todo' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high';
 export type ProjectColor = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'violet' | 'zinc';
+export type ProjectRole = 'member' | 'admin';
 
 export interface User {
     id: number;
@@ -9,6 +10,16 @@ export interface User {
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;
+}
+
+export interface ProjectMember {
+    id: number;
+    project_id: number;
+    user_id: number;
+    role: ProjectRole;
+    created_at: string;
+    updated_at: string;
+    user?: User | null;
 }
 
 export interface Project {
@@ -20,6 +31,8 @@ export interface Project {
     tasks_count?: number;
     created_at: string;
     updated_at: string;
+    user?: User | null;
+    members?: ProjectMember[];
 }
 
 export interface Subtask {
@@ -56,6 +69,7 @@ export interface Task {
     id: number;
     user_id: number;
     project_id: number | null;
+    assignee_id: number | null;
     title: string;
     description: string | null;
     status: TaskStatus;
@@ -64,6 +78,7 @@ export interface Task {
     created_at: string;
     updated_at: string;
     project?: Project | null;
+    assignee?: User | null;
     subtasks?: Subtask[];
     comments?: Comment[];
     attachments?: Attachment[];
@@ -85,7 +100,7 @@ export interface TaskFilters {
     view: string;
 }
 
-export type NotificationKind = 'task_overdue' | 'task_due_soon';
+export type NotificationKind = 'task_overdue' | 'task_due_soon' | 'project_invited' | 'task_assigned';
 
 export interface WorkspaceNotification {
     id: number;

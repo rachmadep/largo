@@ -9,8 +9,10 @@ import (
 )
 
 const (
-	NotificationKindOverdue = "task_overdue"
-	NotificationKindDueSoon = "task_due_soon"
+	NotificationKindOverdue        = "task_overdue"
+	NotificationKindDueSoon        = "task_due_soon"
+	NotificationKindProjectInvited = "project_invited"
+	NotificationKindTaskAssigned   = "task_assigned"
 )
 
 type Notification struct {

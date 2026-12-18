@@ -21,8 +21,8 @@ func TestUsersCanManageTaskSubtasks(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	other := client.Create(factories.User)
-	task := client.Create(factories.Task.For(user))
-	otherTask := client.Create(factories.Task.For(user))
+	task := client.Create(factories.Task.For(user, "user"))
+	otherTask := client.Create(factories.Task.For(user, "user"))
 	broadcasts := broadcasttest.New(client)
 
 	client.ActingAs(&user).
@@ -88,7 +88,7 @@ func TestUsersCanAddAndDeleteTaskComments(t *testing.T) {
 		u.Name = "Rina Sari"
 	})
 	other := client.Create(factories.User)
-	task := client.Create(factories.Task.For(user))
+	task := client.Create(factories.Task.For(user, "user"))
 
 	client.ActingAs(&user).
 		From("/dashboard").
@@ -125,7 +125,7 @@ func TestUsersCanUploadDownloadAndDeleteTaskAttachments(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk("local"))
 	user := client.Create(factories.User)
 	other := client.Create(factories.User)
-	task := client.Create(factories.Task.For(user))
+	task := client.Create(factories.Task.For(user, "user"))
 
 	payload := []byte("sprint checklist\n- test upload\n")
 

@@ -37,7 +37,7 @@ func TestTaskMutationsBroadcastWorkspaceUpdatedToPrivateChannel(t *testing.T) {
 			e.Action == "created"
 	})
 
-	task := client.Create(factories.Task.For(user), func(tk *models.Task) {
+	task := client.Create(factories.Task.For(user, "user"), func(tk *models.Task) {
 		tk.Title = "Move me"
 		tk.Status = models.TaskStatusTodo
 	})

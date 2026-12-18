@@ -17,17 +17,17 @@ func TestDashboardShowsOnlyCurrentUsersTasksAndStats(t *testing.T) {
 	user := client.Create(factories.User)
 	otherUser := client.Create(factories.User)
 
-	client.Create(factories.Task.For(user), func(task *models.Task) {
+	client.Create(factories.Task.For(user, "user"), func(task *models.Task) {
 		task.Title = "Build auth flow"
 		task.Status = models.TaskStatusDone
 		task.Priority = models.TaskPriorityHigh
 	})
-	client.Create(factories.Task.For(user), func(task *models.Task) {
+	client.Create(factories.Task.For(user, "user"), func(task *models.Task) {
 		task.Title = "Wire Postgres"
 		task.Status = models.TaskStatusInProgress
 		task.Priority = models.TaskPriorityHigh
 	})
-	client.Create(factories.Task.For(otherUser), func(task *models.Task) {
+	client.Create(factories.Task.For(otherUser, "user"), func(task *models.Task) {
 		task.Title = "Secret other user task"
 		task.Status = models.TaskStatusTodo
 	})
@@ -47,12 +47,12 @@ func TestDashboardFiltersTasksWhileKeepingOverallStats(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.Create(factories.Task.For(user), func(task *models.Task) {
+	client.Create(factories.Task.For(user, "user"), func(task *models.Task) {
 		task.Title = "Deploy PostgreSQL cluster"
 		task.Status = models.TaskStatusTodo
 		task.Priority = models.TaskPriorityHigh
 	})
-	client.Create(factories.Task.For(user), func(task *models.Task) {
+	client.Create(factories.Task.For(user, "user"), func(task *models.Task) {
 		task.Title = "Write unit tests"
 		task.Status = models.TaskStatusDone
 		task.Priority = models.TaskPriorityLow
@@ -88,7 +88,7 @@ func TestUsersCanCreateUpdateAndDeleteTheirOwnTasks(t *testing.T) {
 		"priority": models.TaskPriorityHigh,
 	})
 
-	task := client.Create(factories.Task.For(user), func(task *models.Task) {
+	task := client.Create(factories.Task.For(user, "user"), func(task *models.Task) {
 		task.Title = "Initial title"
 		task.Status = models.TaskStatusTodo
 	})
@@ -122,7 +122,7 @@ func TestUsersCannotModifyOrDeleteAnotherUsersTask(t *testing.T) {
 	owner := client.Create(factories.User)
 	intruder := client.Create(factories.User)
 
-	task := client.Create(factories.Task.For(owner), func(task *models.Task) {
+	task := client.Create(factories.Task.For(owner, "user"), func(task *models.Task) {
 		task.Title = "Owner task"
 		task.Status = models.TaskStatusTodo
 	})
@@ -152,11 +152,11 @@ func TestDashboardFiltersTasksByProjectAndEagerLoadsProject(t *testing.T) {
 		p.Color = "indigo"
 	})
 
-	client.Create(factories.Task.For(user).For(project), func(tk *models.Task) {
+	client.Create(factories.Task.For(user, "user").For(project), func(tk *models.Task) {
 		tk.Title = "Build board UI"
 		tk.Status = models.TaskStatusInProgress
 	})
-	client.Create(factories.Task.For(user), func(tk *models.Task) {
+	client.Create(factories.Task.For(user, "user"), func(tk *models.Task) {
 		tk.Title = "Uncategorized note"
 		tk.Status = models.TaskStatusTodo
 	})
@@ -187,7 +187,7 @@ func TestTasksRejectAnotherUsersProjectID(t *testing.T) {
 	otherProject := client.Create(factories.Project.For(other), func(p *models.Project) {
 		p.Name = "Other Users Project"
 	})
-	task := client.Create(factories.Task.For(user), func(tk *models.Task) {
+	task := client.Create(factories.Task.For(user, "user"), func(tk *models.Task) {
 		tk.Title = "My task"
 	})
 

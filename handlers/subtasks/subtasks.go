@@ -4,13 +4,12 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
-	"go.laravel.com/event"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/events"
+	"app/actions"
 	"app/models"
 )
 
@@ -58,11 +57,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
-		UserID: models.CurrentUser(r).ID,
-		Entity: "subtask",
-		Action: "created",
-	}); err != nil {
+	if err := actions.BroadcastTaskSync(broadcast.ToOthers(r), task.UserID, task.ProjectID, "subtask", "created"); err != nil {
 		return web.Fail(err)
 	}
 
@@ -96,11 +91,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
-		UserID: models.CurrentUser(r).ID,
-		Entity: "subtask",
-		Action: "updated",
-	}); err != nil {
+	if err := actions.BroadcastTaskSync(broadcast.ToOthers(r), task.UserID, task.ProjectID, "subtask", "updated"); err != nil {
 		return web.Fail(err)
 	}
 
@@ -126,11 +117,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
-		UserID: models.CurrentUser(r).ID,
-		Entity: "subtask",
-		Action: "deleted",
-	}); err != nil {
+	if err := actions.BroadcastTaskSync(broadcast.ToOthers(r), task.UserID, task.ProjectID, "subtask", "deleted"); err != nil {
 		return web.Fail(err)
 	}
 

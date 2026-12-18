@@ -3,14 +3,13 @@ package comments
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
-	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/events"
+	"app/actions"
 	"app/models"
 )
 
@@ -50,11 +49,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
-		UserID: user.ID,
-		Entity: "comment",
-		Action: "created",
-	}); err != nil {
+	if err := actions.BroadcastTaskSync(broadcast.ToOthers(r), task.UserID, task.ProjectID, "comment", "created"); err != nil {
 		return web.Fail(err)
 	}
 
@@ -82,11 +77,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{
-		UserID: models.CurrentUser(r).ID,
-		Entity: "comment",
-		Action: "deleted",
-	}); err != nil {
+	if err := actions.BroadcastTaskSync(broadcast.ToOthers(r), task.UserID, task.ProjectID, "comment", "deleted"); err != nil {
 		return web.Fail(err)
 	}
 

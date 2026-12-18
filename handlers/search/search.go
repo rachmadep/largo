@@ -22,14 +22,22 @@ func Index(r *web.Request) *web.Response {
 	term := strings.ToLower(strings.TrimSpace(query.Q))
 	user := models.CurrentUser(r)
 
-	allProjects, err := model.Query[models.Project]().
-		WhereEq("user_id", user.ID).
-		WithCount("tasks").
-		OrderBy("name").
-		OrderBy("id").
-		Get(r)
+	accessibleIDs, err := models.AccessibleProjectIDs(r, user.ID)
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	allProjects := []models.Project{}
+	if len(accessibleIDs) > 0 {
+		allProjects, err = model.Query[models.Project]().
+			WhereIn("id", accessibleIDs).
+			WithCount("tasks").
+			OrderBy("name").
+			OrderBy("id").
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	projects := make([]models.Project, 0, len(allProjects))
@@ -43,8 +51,19 @@ func Index(r *web.Request) *web.Response {
 		}
 	}
 
-	allTasks, err := model.Query[models.Task]().
-		WhereEq("user_id", user.ID).
+	taskQuery := model.Query[models.Task]()
+	if len(accessibleIDs) == 0 {
+		taskQuery = taskQuery.WhereEq("user_id", user.ID)
+	} else {
+		taskQuery = taskQuery.WhereGroup(func(g *model.Builder[models.Task]) *model.Builder[models.Task] {
+			return g.WhereEq("user_id", user.ID).
+				OrWhereGroup(func(g *model.Builder[models.Task]) *model.Builder[models.Task] {
+					return g.WhereIn("project_id", accessibleIDs)
+				})
+		})
+	}
+
+	allTasks, err := taskQuery.
 		With("project").
 		OrderByDesc("updated_at").
 		OrderByDesc("id").

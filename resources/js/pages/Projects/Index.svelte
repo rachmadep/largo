@@ -1,8 +1,9 @@
 <script lang="ts">
-    import { Form, Link, router } from '@inertiajs/svelte';
+    import { Form, Link, router, usePage } from '@inertiajs/svelte';
+    import ProjectMembersModal from '@/components/ProjectMembersModal.svelte';
     import AppLayout from '@/layouts/AppLayout.svelte';
     import { getProjectColorStyle } from '@/lib/projectColors';
-    import type { Project, ProjectColor } from '@/types';
+    import type { Project, ProjectColor, SharedProps } from '@/types';
 
     interface Props {
         projects: Project[];
@@ -10,11 +11,32 @@
     }
 
     let { projects, colors }: Props = $props();
+    const page = usePage<SharedProps>();
+    const currentUser = $derived(page.props.auth?.user ?? null);
 
     let modalOpen = $state(false);
     let editingProject = $state<Project | null>(null);
     let selectedColor = $state<ProjectColor>('indigo');
     let deletingId = $state<number | null>(null);
+    let membersProjectId = $state<number | null>(null);
+
+    const membersProject = $derived(
+        membersProjectId ? (projects.find((p) => p.id === membersProjectId) ?? null) : null,
+    );
+
+    function canEditProject(project: Project): boolean {
+        if (!currentUser) return false;
+        if (project.user_id === currentUser.id) return true;
+        return (project.members ?? []).some((m) => m.user_id === currentUser.id && m.role === 'admin');
+    }
+
+    function isProjectOwner(project: Project): boolean {
+        return Boolean(currentUser && project.user_id === currentUser.id);
+    }
+
+    function collaboratorCount(project: Project): number {
+        return 1 + (project.members?.length ?? 0);
+    }
 
     function openCreateModal() {
         editingProject = null;
@@ -103,6 +125,17 @@
                             <p class="mt-2.5 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">
                                 {project.description || 'No description provided.'}
                             </p>
+
+                            <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                {#if !isProjectOwner(project)}
+                                    <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                        Shared by {project.user?.name ?? 'Owner'}
+                                    </span>
+                                {/if}
+                                <span>
+                                    {collaboratorCount(project)} {collaboratorCount(project) === 1 ? 'member' : 'members'}
+                                </span>
+                            </div>
                         </div>
 
                         <div class="mt-5 flex items-center justify-between gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
@@ -113,22 +146,33 @@
                                 Open Board →
                             </Link>
 
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-1.5">
                                 <button
                                     type="button"
-                                    onclick={() => openEditModal(project)}
+                                    onclick={() => (membersProjectId = project.id)}
                                     class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                                 >
-                                    Edit
+                                    Members
                                 </button>
-                                <button
-                                    type="button"
-                                    disabled={deletingId === project.id}
-                                    onclick={() => handleDelete(project)}
-                                    class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
-                                >
-                                    {deletingId === project.id ? 'Deleting...' : 'Delete'}
-                                </button>
+                                {#if canEditProject(project)}
+                                    <button
+                                        type="button"
+                                        onclick={() => openEditModal(project)}
+                                        class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                    >
+                                        Edit
+                                    </button>
+                                {/if}
+                                {#if isProjectOwner(project)}
+                                    <button
+                                        type="button"
+                                        disabled={deletingId === project.id}
+                                        onclick={() => handleDelete(project)}
+                                        class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
+                                    >
+                                        {deletingId === project.id ? 'Deleting...' : 'Delete'}
+                                    </button>
+                                {/if}
                             </div>
                         </div>
                     </div>
@@ -269,4 +313,9 @@
             </div>
         </div>
     {/if}
+    <ProjectMembersModal
+        project={membersProject}
+        currentUserId={currentUser?.id ?? null}
+        onClose={() => (membersProjectId = null)}
+    />
 </AppLayout>
