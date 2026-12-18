@@ -3,6 +3,7 @@
         size?: 'sm' | 'md' | 'lg';
         showWordmark?: boolean;
         showTagline?: boolean;
+        inverted?: boolean;
         name?: string;
         tagline?: string;
     }
@@ -11,6 +12,7 @@
         size = 'md',
         showWordmark = true,
         showTagline = false,
+        inverted = false,
         name = 'Largo',
         tagline = 'Calm momentum for real-time work.',
     }: Props = $props();
@@ -56,11 +58,19 @@
 
     {#if showWordmark}
         <span class="flex min-w-0 flex-col text-left">
-            <span class={`truncate font-semibold tracking-tight leading-tight ${wordmarkClass}`}>
+            <span
+                class={`truncate font-semibold tracking-tight leading-tight ${wordmarkClass} ${
+                    inverted ? 'text-white' : 'text-zinc-900 dark:text-zinc-100'
+                }`}
+            >
                 {name}
             </span>
             {#if showTagline}
-                <span class="truncate text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
+                <span
+                    class={`truncate text-[11px] font-normal ${
+                        inverted ? 'text-indigo-200/80' : 'text-zinc-500 dark:text-zinc-400'
+                    }`}
+                >
                     {tagline}
                 </span>
             {/if}

@@ -6,9 +6,83 @@
 
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 
+@custom-variant dark {
+    &:where(:root:has(> head > meta[name='color-scheme'][content='dark']) *) {
+        @slot;
+    }
+    @media (prefers-color-scheme: dark) {
+        &:where(:root:not(:has(> head > meta[name='color-scheme'][content='light'])) *) {
+            @slot;
+        }
+    }
+}
+
 @theme {
     --font-sans:
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+}
+
+:root {
+    --largo-canvas-light: #f8fafc;
+    --largo-canvas-dark: #09090b;
+    --largo-accent-light: #4f46e5;
+    --largo-accent-dark: #818cf8;
+    --largo-scrollbar-track-light: #f1f5f9;
+    --largo-scrollbar-track-dark: #18181b;
+    --largo-scrollbar-thumb-light: #94a3b8;
+    --largo-scrollbar-thumb-dark: #52525b;
+
+    --largo-canvas: var(--largo-canvas-light);
+    --largo-accent: var(--largo-accent-light);
+    --largo-scrollbar-track: var(--largo-scrollbar-track-light);
+    --largo-scrollbar-thumb: var(--largo-scrollbar-thumb-light);
+
+    @media (prefers-color-scheme: dark) {
+        --largo-canvas: var(--largo-canvas-dark);
+        --largo-accent: var(--largo-accent-dark);
+        --largo-scrollbar-track: var(--largo-scrollbar-track-dark);
+        --largo-scrollbar-thumb: var(--largo-scrollbar-thumb-dark);
+    }
+
+    @supports (color: light-dark(white, black)) {
+        --largo-canvas: light-dark(var(--largo-canvas-light), var(--largo-canvas-dark));
+        --largo-accent: light-dark(var(--largo-accent-light), var(--largo-accent-dark));
+        --largo-scrollbar-track: light-dark(var(--largo-scrollbar-track-light), var(--largo-scrollbar-track-dark));
+        --largo-scrollbar-thumb: light-dark(var(--largo-scrollbar-thumb-light), var(--largo-scrollbar-thumb-dark));
+    }
+
+    color-scheme: light dark;
+    accent-color: var(--largo-accent);
+    scrollbar-color: var(--largo-scrollbar-thumb) var(--largo-scrollbar-track);
+
+    &:has(> head > meta[name='color-scheme'][content='dark']) {
+        color-scheme: dark;
+    }
+
+    &:has(> head > meta[name='color-scheme'][content='light']) {
+        color-scheme: light;
+    }
+}
+
+html,
+body {
+    background-color: var(--largo-canvas);
+}
+
+@supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: var(--largo-scrollbar-track);
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: var(--largo-scrollbar-thumb);
+        border-radius: 9999px;
+    }
 }

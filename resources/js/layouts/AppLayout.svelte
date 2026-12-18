@@ -3,6 +3,8 @@
     import { echoIsConfigured, useConnectionStatus } from '@laravel/echo-svelte';
     import type { Snippet } from 'svelte';
     import LargoLogo from '@/components/LargoLogo.svelte';
+    import ThemeToggle from '@/components/ThemeToggle.svelte';
+    import { sidebarCollapsed, toggleSidebar } from '@/lib/sidebar';
     import type { SharedProps } from '@/types';
 
     interface Props {
@@ -61,13 +63,37 @@
         { label: 'Projects', href: '/projects', active: page.url.startsWith('/projects') },
         { label: 'Settings', href: '/settings', active: page.url.startsWith('/settings') },
     ]);
+
+    function handleWindowKeydown(event: KeyboardEvent) {
+        if (event.key === 'Escape' && mobileMenuOpen) {
+            mobileMenuOpen = false;
+            return;
+        }
+
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
+            const target = event.target;
+            if (
+                target instanceof HTMLElement &&
+                (target.tagName === 'INPUT' ||
+                    target.tagName === 'TEXTAREA' ||
+                    target.tagName === 'SELECT' ||
+                    target.isContentEditable)
+            ) {
+                return;
+            }
+            event.preventDefault();
+            toggleSidebar();
+        }
+    }
 </script>
+
+<svelte:window onkeydown={handleWindowKeydown} />
 
 <svelte:head>
     <title>{title} — {brandName}</title>
 </svelte:head>
 
-<div class="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-[#0a0a0a] dark:text-[#EDEDEC]">
+<div class="min-h-screen bg-slate-50/70 text-zinc-900 dark:bg-[#09090B] dark:text-[#EDEDEC]">
     {#if mobileMenuOpen}
         <button
             type="button"
@@ -78,13 +104,30 @@
     {/if}
 
     <aside
-        class={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-zinc-200 bg-white transition-transform duration-200 lg:translate-x-0 dark:border-zinc-800 dark:bg-[#121211] ${
-            mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        id="workspace-sidebar"
+        aria-label="Workspace navigation"
+        class={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-zinc-200/80 bg-white transition-[transform,width] duration-200 ease-out lg:translate-x-0 dark:border-zinc-800/80 dark:bg-[#0E0E10] ${
+            $sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-64'
+        } ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
     >
-        <div class="flex h-16 items-center justify-between border-b border-zinc-200 px-5 dark:border-zinc-800">
-            <Link href="/dashboard" class="min-w-0 font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                <LargoLogo size="sm" name={brandName} />
+        <div
+            class={`flex h-16 items-center justify-between border-b border-zinc-200/80 px-5 dark:border-zinc-800/80 ${
+                $sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+            }`}
+        >
+            <Link
+                href="/dashboard"
+                title={brandName}
+                class="min-w-0 rounded-lg font-semibold tracking-tight text-zinc-900 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none dark:text-zinc-100"
+            >
+                <span class={$sidebarCollapsed ? 'lg:hidden' : 'inline-flex'}>
+                    <LargoLogo size="sm" name={brandName} />
+                </span>
+                {#if $sidebarCollapsed}
+                    <span class="hidden lg:inline-flex">
+                        <LargoLogo size="sm" name={brandName} showWordmark={false} />
+                    </span>
+                {/if}
             </Link>
             <button
                 type="button"
@@ -92,36 +135,49 @@
                 class="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
                 aria-label="Close navigation"
             >
-                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
                 </svg>
             </button>
         </div>
 
-        <nav class="flex-1 space-y-1 p-4">
-            <p class="mb-2 px-2.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+        <nav class={`flex-1 space-y-1.5 p-3.5 ${$sidebarCollapsed ? 'lg:px-2.5' : ''}`}>
+            <p
+                class={`mb-2 px-2.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500 ${
+                    $sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
+            >
                 Workspace
             </p>
+            {#if $sidebarCollapsed}
+                <div class="mx-2 mb-2 hidden border-t border-zinc-200/80 lg:block dark:border-zinc-800/80"></div>
+            {/if}
+
             {#each navItems as item (item.href)}
                 <Link
                     href={item.href}
+                    title={item.label}
+                    aria-label={item.label}
+                    aria-current={item.active ? 'page' : undefined}
                     onclick={() => (mobileMenuOpen = false)}
-                    class={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                    class={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                        $sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+                    } ${
                         item.active
-                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                            : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100'
+                            ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-500/15 ring-inset dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/20'
+                            : 'text-zinc-600 hover:bg-zinc-100/90 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100'
                     }`}
                 >
                     {#if item.href === '/dashboard'}
-                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path d="M2 4.75A2.75 2.75 0 0 1 4.75 2h2.5A2.75 2.75 0 0 1 10 4.75v2.5A2.75 2.75 0 0 1 7.25 10h-2.5A2.75 2.75 0 0 1 2 7.25v-2.5ZM10 12.75A2.75 2.75 0 0 1 12.75 10h2.5A2.75 2.75 0 0 1 18 12.75v2.5A2.75 2.75 0 0 1 15.25 18h-2.5A2.75 2.75 0 0 1 10 15.25v-2.5ZM2 12.75A2.75 2.75 0 0 1 4.75 10h2.5A2.75 2.75 0 0 1 10 12.75v2.5A2.75 2.75 0 0 1 7.25 18h-2.5A2.75 2.75 0 0 1 2 15.25v-2.5ZM10 4.75A2.75 2.75 0 0 1 12.75 2h2.5A2.75 2.75 0 0 1 18 4.75v2.5A2.75 2.75 0 0 1 15.25 10h-2.5A2.75 2.75 0 0 1 10 7.25v-2.5Z" />
                         </svg>
                     {:else if item.href === '/projects'}
-                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path d="M3.75 3A1.75 1.75 0 0 0 2 4.75v3.26a3.235 3.235 0 0 1 1.75-.51h12.5c.644 0 1.245.188 1.75.51V6.75A1.75 1.75 0 0 0 16.25 5h-4.836a.25.25 0 0 1-.177-.073L9.823 3.513A1.75 1.75 0 0 0 8.586 3H3.75ZM3.75 9A1.75 1.75 0 0 0 2 10.75v4.5c0 .966.784 1.75 1.75 1.75h12.5A1.75 1.75 0 0 0 18 15.25v-4.5A1.75 1.75 0 0 0 16.25 9H3.75Z" />
                         </svg>
                     {:else}
-                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path
                                 fill-rule="evenodd"
                                 d="M7.84 1.804A1 1 0 0 1 8.82 1h2.36a1 1 0 0 1 .98.804l.331 1.652a6.993 6.993 0 0 1 1.929 1.115l1.598-.54a1 1 0 0 1 1.186.447l1.18 2.044a1 1 0 0 1-.205 1.251l-1.267 1.113a7.047 7.047 0 0 1 0 2.228l1.267 1.113a1 1 0 0 1 .206 1.25l-1.18 2.045a1 1 0 0 1-1.187.447l-1.598-.54a6.993 6.993 0 0 1-1.929 1.115l-.33 1.652a1 1 0 0 1-.98.804H8.82a1 1 0 0 1-.98-.804l-.331-1.652a6.993 6.993 0 0 1-1.929-1.115l-1.598.54a1 1 0 0 1-1.186-.447l-1.18-2.044a1 1 0 0 1 .205-1.251l1.267-1.114a7.05 7.05 0 0 1 0-2.227L1.821 7.773a1 1 0 0 1-.206-1.25l1.18-2.045a1 1 0 0 1 1.187-.447l1.598.54A6.992 6.992 0 0 1 7.51 3.456l.33-1.652ZM10 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
@@ -129,30 +185,65 @@
                             />
                         </svg>
                     {/if}
-                    <span>{item.label}</span>
+
+                    <span class={$sidebarCollapsed ? 'lg:hidden' : ''}>{item.label}</span>
+
+                    {#if $sidebarCollapsed}
+                        <span
+                            role="tooltip"
+                            class="pointer-events-none absolute left-full z-50 ml-3 hidden rounded-lg border border-zinc-200 bg-zinc-900 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 lg:block dark:border-zinc-700 dark:bg-zinc-800"
+                        >
+                            {item.label}
+                        </span>
+                    {/if}
                 </Link>
             {/each}
         </nav>
 
         {#if user}
-            <div class="border-t border-zinc-200 p-4 dark:border-zinc-800">
-                <div class="mb-3 flex items-center gap-3">
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
+            <div
+                class={`border-t border-zinc-200/80 p-3.5 dark:border-zinc-800/80 ${
+                    $sidebarCollapsed ? 'lg:flex lg:flex-col lg:items-center lg:gap-2.5 lg:px-2.5' : ''
+                }`}
+            >
+                <div
+                    class={`mb-3 flex items-center gap-3 ${$sidebarCollapsed ? 'lg:mb-0 lg:justify-center' : ''}`}
+                    title={$sidebarCollapsed ? `${user.name} (${user.email})` : undefined}
+                >
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-xs font-semibold text-white shadow-xs">
                         {initials}
                     </div>
-                    <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-medium">{user.name}</p>
+                    <div class={`min-w-0 flex-1 ${$sidebarCollapsed ? 'lg:hidden' : ''}`}>
+                        <p class="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{user.name}</p>
                         <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">{user.email}</p>
                     </div>
                 </div>
-                <Form action="/logout" method="post">
+                <Form action="/logout" method="post" class={$sidebarCollapsed ? 'w-full lg:w-auto' : 'w-full'}>
                     {#snippet children({ processing })}
                         <button
                             type="submit"
                             disabled={processing}
-                            class="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                            title="Sign out"
+                            aria-label="Sign out"
+                            class={`flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 ${
+                                $sidebarCollapsed ? 'lg:h-9 lg:w-9 lg:px-0' : ''
+                            }`}
                         >
-                            {processing ? 'Signing out...' : 'Sign out'}
+                            <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path
+                                    fill-rule="evenodd"
+                                    d="M3 4.25A2.25 2.25 0 0 1 5.25 2h5.5A2.25 2.25 0 0 1 13 4.25v2a.75.75 0 0 1-1.5 0v-2a.75.75 0 0 0-.75-.75h-5.5a.75.75 0 0 0-.75.75v11.5c0 .414.336.75.75.75h5.5a.75.75 0 0 0 .75-.75v-2a.75.75 0 0 1 1.5 0v2A2.25 2.25 0 0 1 10.75 18h-5.5A2.25 2.25 0 0 1 3 15.75V4.25Z"
+                                    clip-rule="evenodd"
+                                />
+                                <path
+                                    fill-rule="evenodd"
+                                    d="M19 10a.75.75 0 0 0-.75-.75H8.704l1.048-.943a.75.75 0 1 0-1.004-1.114l-2.5 2.25a.75.75 0 0 0 0 1.114l2.5 2.25a.75.75 0 1 0 1.004-1.114l-1.048-.943h9.546A.75.75 0 0 0 19 10Z"
+                                    clip-rule="evenodd"
+                                />
+                            </svg>
+                            <span class={$sidebarCollapsed ? 'lg:hidden' : ''}>
+                                {processing ? 'Signing out...' : 'Sign out'}
+                            </span>
                         </button>
                     {/snippet}
                 </Form>
@@ -160,17 +251,21 @@
         {/if}
     </aside>
 
-    <div class="flex min-h-screen flex-col lg:pl-64">
-        <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur-md dark:border-zinc-800 dark:bg-[#121211]/90">
+    <div
+        class={`flex min-h-screen flex-col lg:transition-[padding-left] lg:duration-200 lg:ease-out ${
+            $sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
+        }`}
+    >
+        <header class="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-[#0E0E10]/85">
             <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                <div class="flex items-center gap-3">
+                <div class="flex min-w-0 items-center gap-3">
                     <button
                         type="button"
                         onclick={() => (mobileMenuOpen = true)}
                         class="rounded-lg border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-100 lg:hidden dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                         aria-label="Open navigation"
                     >
-                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path
                                 fill-rule="evenodd"
                                 d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75ZM2 10a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 10Zm0 5.25a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z"
@@ -178,14 +273,38 @@
                             />
                         </svg>
                     </button>
-                    <div>
-                        <h1 class="text-lg font-semibold tracking-tight">{title}</h1>
+
+                    <button
+                        type="button"
+                        onclick={toggleSidebar}
+                        aria-expanded={!$sidebarCollapsed}
+                        aria-controls="workspace-sidebar"
+                        aria-label={$sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        title={$sidebarCollapsed ? 'Expand sidebar (⌘B)' : 'Collapse sidebar (⌘B)'}
+                        class="hidden rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-600 shadow-2xs transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none lg:inline-flex dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    >
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="16" rx="3" />
+                            <path d="M9 4v16" />
+                            {#if $sidebarCollapsed}
+                                <path d="m14 9 3 3-3 3" stroke-linecap="round" stroke-linejoin="round" />
+                            {:else}
+                                <path d="m16 9-3 3 3 3" stroke-linecap="round" stroke-linejoin="round" />
+                            {/if}
+                        </svg>
+                    </button>
+
+                    <div class="hidden h-5 w-px bg-zinc-200 lg:block dark:bg-zinc-800" aria-hidden="true"></div>
+
+                    <div class="min-w-0">
+                        <h1 class="truncate text-lg font-semibold tracking-tight">{title}</h1>
                         {#if description}
-                            <p class="hidden text-xs text-zinc-500 sm:block dark:text-zinc-400">{description}</p>
+                            <p class="hidden truncate text-xs text-zinc-500 sm:block dark:text-zinc-400">{description}</p>
                         {/if}
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
+
+                <div class="flex shrink-0 items-center gap-2">
                     {#if user}
                         <span
                             title={`WebSocket status: ${connectionStatus}`}
@@ -215,6 +334,7 @@
                             </span>
                         </span>
                     {/if}
+                    <ThemeToggle />
                     {#if actions}
                         {@render actions()}
                     {/if}

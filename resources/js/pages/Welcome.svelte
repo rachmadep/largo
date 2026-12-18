@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Link, usePage } from '@inertiajs/svelte';
     import LargoLogo from '@/components/LargoLogo.svelte';
+    import ThemeToggle from '@/components/ThemeToggle.svelte';
     import type { SharedProps } from '@/types';
 
     interface Props {
@@ -17,7 +18,10 @@
     <title>{brandName} — Calm momentum for real-time work.</title>
 </svelte:head>
 
-<div class="flex min-h-screen flex-col items-center bg-[#FDFDFC] p-6 text-[#1b1b18] lg:justify-center lg:p-8 dark:bg-[#0a0a0a]">
+<div class="flex min-h-screen flex-col items-center bg-slate-50 p-6 text-[#1b1b18] lg:justify-center lg:p-8 dark:bg-[#09090B]">
+    <div class="mb-4 flex w-full max-w-[335px] items-center justify-end lg:max-w-4xl">
+        <ThemeToggle showLabel={true} />
+    </div>
     <div class="flex w-full items-center justify-center opacity-100 transition-opacity duration-750 lg:grow">
         <main class="flex w-full max-w-[335px] flex-col-reverse overflow-hidden rounded-2xl shadow-[0px_1px_2px_rgba(0,0,0,0.04),0px_16px_40px_-14px_rgba(30,27,75,0.16)] lg:max-w-4xl lg:flex-row dark:shadow-none">
             <div class="relative z-10 flex-1 rounded-br-2xl rounded-bl-2xl bg-white p-6 pb-6 text-[13px] leading-[20px] shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.12)] lg:rounded-tl-2xl lg:rounded-br-none lg:px-14 lg:pt-12 lg:pb-10 dark:bg-[#161615] dark:text-[#EDEDEC] dark:shadow-[inset_0px_0px_0px_1px_#fffaed22]">
