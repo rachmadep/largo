@@ -59,8 +59,8 @@
 1. **Clone the repository**
 
    ```bash
-   git clone https://github.com/rachmadep/laravel-go-dashboard.git
-   cd laravel-go-dashboard
+   git clone https://github.com/rachmadep/largo.git
+   cd largo
    ```
 
 2. **Configure environment**
