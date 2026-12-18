@@ -1,34 +1,121 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Laravel Go Dashboard
 
-## About Laravel
+A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](https://laravel.com/go) (`go.laravel.com v0.4.0`), **PostgreSQL**, **Inertia.js v3**, **Svelte 5**, **TypeScript**, **Tailwind CSS v4**, and **Vite Plus**.
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+## Features
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+- **Session Authentication**:
+  - User registration with email normalization (`lowercase`), bcrypt password hashing, and `auth.Registered` event dispatch.
+  - Login with rate limiting (`auth.AttemptThrottled`, 5 attempts/minute) and **Remember Me** support.
+  - Logout with Inertia history encryption (`EncryptHistory: true` + `inertia.ClearHistory`).
+  - Route protection via `auth.Authenticate` and `auth.RedirectIfAuthenticated` middleware.
+- **Account Settings**:
+  - Update profile name and email (unique check ignoring the signed-in user).
+  - Change password with `auth.CurrentPassword` verification (`auth.UpdatePassword` also signs out other sessions).
+- **Projects / Categories**:
+  - Full CRUD for per-user projects with color labels (`indigo`, `emerald`, `amber`, `rose`, `sky`, `violet`, `zinc`) and unique names per user.
+  - `has_many` / `belongs_to` relationships, `.With("project")` eager loading, `.WithCount("tasks")`, and `auth.Ability` policies (`UpdateProject`, `DeleteProject`).
+  - Deleting a project preserves its tasks as **Uncategorized** (`NullOnDelete`).
+- **Kanban Board & List View**:
+  - Interactive 3-column **Kanban Board** (`To Do`, `In Progress`, `Done`) with HTML5 drag-and-drop, optimistic UI updates, and per-column quick-add.
+  - Toggleable **List View** alongside live KPI cards, completion progress bar, project filter pills, search, status, and priority filters.
+  - Task CRUD protected by ownership policies (`UpdateTask`, `DeleteTask`) and scoped project validation (`model.Exists`).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Tech Stack
 
-## Learning Laravel
+- **Backend**: Go 1.27+, Laravel for Go (`go.laravel.com v0.4.0`)
+- **Database**: PostgreSQL 16 (via Docker Compose)
+- **Frontend**: Svelte 5 (Runes + Snippets), `@inertiajs/svelte` v3, TypeScript, Tailwind CSS v4, Vite Plus
+- **Testing**: `go.laravel.com/laraveltest` with `RefreshDatabase` per-test transaction isolation
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+## Prerequisites
 
-## Code of Conduct
+- [Go](https://go.dev/dl/) **1.27+**
+- [Node.js](https://nodejs.org/) **LTS (v22+ / v24+ / v26+)**
+- [Docker & Docker Compose](https://docs.docker.com/compose/) (for PostgreSQL)
+- Optional: [Laravel CLI](https://laravel.com/go/docs/installation) (`curl -fsSL https://laravel.com/install.sh | sh`)
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Quick Start
 
-## Security Vulnerabilities
+1. **Clone the repository**
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+   ```bash
+   git clone https://github.com/rachmadep/laravel-go-dashboard.git
+   cd laravel-go-dashboard
+   ```
+
+2. **Configure environment**
+
+   ```bash
+   cp .env.example .env
+   go run . key:generate
+   ```
+
+   `.env.example` is preconfigured for the Docker Compose PostgreSQL service on port `5434` (`postgres://postgres:postgres@127.0.0.1:5434/laravel_go`).
+
+3. **Start PostgreSQL**
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. **Install frontend dependencies & run migrations + seeder**
+
+   ```bash
+   npm install
+   go run . migrate --seed
+   ```
+
+5. **Run the development server**
+
+   ```bash
+   npm run dev
+   ```
+
+   This starts the Go web server (`http://localhost:8000`, with Air hot-reload), the database queue worker, and the Vite dev server concurrently.
+
+6. **Sign in**
+
+   Open `http://localhost:8000` in your browser. You can register a new account at `/register` or sign in at `/login` with the seeded demo account:
+
+   - **Email:** `demo@example.com`
+   - **Password:** `password`
+
+## Project Layout
+
+| Path | Purpose |
+| --- | --- |
+| `bootstrap/app.go` | Application options, middleware (`auth.Session`, `inertia.Middleware`), shared Inertia props, drivers |
+| `routes/web.go` | Public, guest (`RedirectIfAuthenticated`), and authenticated (`Authenticate`) web routes |
+| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `projects`, `tasks`, `settings`) |
+| `models/` | Models (`User`, `Project`, `Task`) and `auth.Ability` authorization policies |
+| `database/` | Forward-only migrations, factories, and demo seeders |
+| `resources/js/` | Svelte 5 entry (`app.ts`), layouts (`AppLayout.svelte`, `AuthLayout.svelte`), and Inertia pages |
+| `resources/views/app.html` | Root HTML template loading Vite assets |
+| `tests/feature/` | HTTP feature tests for auth, dashboard, tasks, projects, settings, and API |
+| `compose.yaml` | Local PostgreSQL 16 Docker Compose service (host port `5434`) |
+
+## Verification & Production Build
+
+```bash
+# Run all Go feature tests (uses isolated test databases with RefreshDatabase)
+go test -v ./...
+
+# Static Go analysis & formatting
+go vet ./...
+gofmt -w .
+
+# Type-check Svelte & TypeScript
+npm run types:check
+
+# Lint & format check (Vite Plus)
+npm run check
+
+# Build production frontend assets & Go binary
+npm run build
+go build -o app .
+```
 
 ## License
 
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+This project is open-sourced software licensed under the [MIT license](LICENSE.md).
