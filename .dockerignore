@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+storage/framework/air*
+storage/app/private/*
+!storage/app/private/.gitignore
+storage/logs/*
+!storage/logs/.gitignore
+app
+*.log
+.DS_Store

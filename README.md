@@ -2,6 +2,8 @@
 
 # Largo
 
+[![CI](https://github.com/rachmadep/largo/actions/workflows/ci.yml/badge.svg)](https://github.com/rachmadep/largo/actions/workflows/ci.yml)
+
 > **Calm momentum for real-time work.**
 
 **Largo** is a full-stack real-time task & workspace platform built with [**Laravel for Go**](https://laravel.com/go) (`go.laravel.com v0.4.0`), **PostgreSQL**, **Inertia.js v3**, **Svelte 5**, **TypeScript**, **Tailwind CSS v4**, **Reverb WebSockets**, and **Vite Plus**.
@@ -136,6 +138,8 @@
 | `resources/views/app.html` | Root HTML template loading Vite assets and Largo favicon/metadata |
 | `tests/feature/` | HTTP feature tests for auth, dashboard, tasks, projects, settings, and API |
 | `compose.yaml` | Local PostgreSQL 16 Docker Compose service (host port `5434`) |
+| `Dockerfile` & `compose.prod.yaml` | Multi-stage production container build and full app/worker/reverb/scheduler stack |
+| `.github/workflows/ci.yml` | GitHub Actions CI pipeline for Go tests, frontend checks, and Docker build |
 
 ## Verification & Production Build
 
@@ -156,6 +160,17 @@ npm run check
 # Build production frontend assets & Go binary
 npm run build
 go build -o app .
+```
+
+## Production Deployment (Docker)
+
+```bash
+# Build the multi-stage production image (Vite assets + static Go binary)
+docker build -t largo:latest .
+
+# Or run the full production stack (PostgreSQL, HTTP server, Queue worker, Reverb, Scheduler)
+cp .env.example .env
+docker compose -f compose.prod.yaml up -d --build
 ```
 
 ## License
