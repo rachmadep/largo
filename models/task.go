@@ -38,6 +38,7 @@ type Task struct {
 	User        *User        `json:"user,omitzero" model:"belongs_to"`
 	Project     *Project     `json:"project,omitzero" model:"belongs_to"`
 	Assignee    *User        `json:"assignee,omitzero" model:"belongs_to"`
+	Labels      []Label      `json:"labels,omitzero" model:"belongs_to_many"`
 	Subtasks    []Subtask    `json:"subtasks,omitzero" model:"has_many"`
 	Comments    []Comment    `json:"comments,omitzero" model:"has_many"`
 	Attachments []Attachment `json:"attachments,omitzero" model:"has_many"`

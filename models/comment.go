@@ -1,8 +1,10 @@
 package models
 
 import (
+	"context"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 )
 
@@ -18,4 +20,23 @@ type Comment struct {
 
 	Task *Task `json:"task,omitzero" model:"belongs_to"`
 	User *User `json:"user,omitzero" model:"belongs_to"`
+}
+
+func DeleteComment(task *Task, comment *Comment) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		if comment.TaskID != task.ID {
+			return auth.DenyAsNotFound()
+		}
+		if user.ID == comment.UserID || user.ID == task.UserID {
+			return auth.Allow(true)
+		}
+		if task.ProjectID == nil {
+			return auth.Allow(false)
+		}
+		allowed, err := CanAccessProjectID(ctx, *task.ProjectID, user.ID)
+		if err != nil {
+			return err
+		}
+		return auth.Allow(allowed)
+	}
 }

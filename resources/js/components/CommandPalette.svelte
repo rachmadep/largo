@@ -58,6 +58,13 @@
             run: () => router.visit('/dashboard?view=list'),
         },
         {
+            id: 'action-calendar',
+            group: 'Actions',
+            label: 'Open Calendar view',
+            subtitle: 'Browse scheduled tasks by due date',
+            run: () => router.visit('/dashboard?view=calendar'),
+        },
+        {
             id: 'action-projects',
             group: 'Actions',
             label: 'Manage projects',
@@ -72,6 +79,14 @@
             subtitle: 'Completion trends, team workload, and activity log',
             shortcut: 'G I',
             run: () => router.visit('/insights'),
+        },
+        {
+            id: 'action-automations',
+            group: 'Actions',
+            label: 'Automations & Exports',
+            subtitle: 'CSV/JSON exports and sprint rollover workflows',
+            shortcut: 'G A',
+            run: () => router.visit('/automations'),
         },
         {
             id: 'action-settings',

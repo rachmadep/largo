@@ -1,14 +1,17 @@
 package dashboard
 
 import (
+	"context"
 	"slices"
 	"strconv"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/events"
 	"app/models"
 )
@@ -18,15 +21,8 @@ type Filter struct {
 	Status    string `json:"status"`
 	Priority  string `json:"priority"`
 	ProjectID string `json:"project_id"`
+	LabelID   string `json:"label_id"`
 	View      string `json:"view"`
-}
-
-type Stats struct {
-	Total        int `json:"total"`
-	Todo         int `json:"todo"`
-	InProgress   int `json:"in_progress"`
-	Done         int `json:"done"`
-	HighPriority int `json:"high_priority"`
 }
 
 func Show(r *web.Request) *web.Response {
@@ -45,7 +41,7 @@ func Show(r *web.Request) *web.Response {
 		filters.Priority = ""
 	}
 
-	if filters.View != "board" && filters.View != "list" {
+	if filters.View != "board" && filters.View != "list" && filters.View != "calendar" {
 		filters.View = ""
 	}
 
@@ -56,6 +52,16 @@ func Show(r *web.Request) *web.Response {
 			filters.ProjectID = ""
 		} else {
 			parsedProjectID = id
+		}
+	}
+
+	var parsedLabelID int64
+	if filters.LabelID != "" {
+		id, parseErr := strconv.ParseInt(filters.LabelID, 10, 64)
+		if parseErr != nil || id <= 0 {
+			filters.LabelID = ""
+		} else {
+			parsedLabelID = id
 		}
 	}
 
@@ -73,6 +79,12 @@ func Show(r *web.Request) *web.Response {
 			With("user").
 			WithWhere("members", func(q *model.Builder[models.ProjectMember]) *model.Builder[models.ProjectMember] {
 				return q.With("user").OrderBy("id")
+			}).
+			WithWhere("invitations", func(q *model.Builder[models.ProjectInvitation]) *model.Builder[models.ProjectInvitation] {
+				return q.WhereNull("accepted_at").OrderByDesc("id")
+			}).
+			WithWhere("labels", func(q *model.Builder[models.Label]) *model.Builder[models.Label] {
+				return q.OrderBy("name").OrderBy("id")
 			}).
 			WithCount("tasks").
 			OrderBy("name").
@@ -95,31 +107,37 @@ func Show(r *web.Request) *web.Response {
 		})
 	}
 
-	statsQuery := scopeQuery(model.Query[models.Task]())
-	if filters.ProjectID == "none" {
-		statsQuery = statsQuery.WhereEq("user_id", user.ID).WhereNull("project_id")
-	} else if parsedProjectID > 0 {
-		statsQuery = statsQuery.WhereEq("project_id", parsedProjectID)
-	}
+	stats, err := actions.CachedDashboardStats(r, user.ID, filters.ProjectID, func(ctx context.Context) (actions.DashboardStats, error) {
+		statsQuery := scopeQuery(model.Query[models.Task]())
+		if filters.ProjectID == "none" {
+			statsQuery = statsQuery.WhereEq("user_id", user.ID).WhereNull("project_id")
+		} else if parsedProjectID > 0 {
+			statsQuery = statsQuery.WhereEq("project_id", parsedProjectID)
+		}
 
-	allTasks, err := statsQuery.Get(r)
+		allTasks, err := statsQuery.Get(ctx)
+		if err != nil {
+			return actions.DashboardStats{}, err
+		}
+
+		res := actions.DashboardStats{Total: len(allTasks)}
+		for _, task := range allTasks {
+			switch task.Status {
+			case models.TaskStatusTodo:
+				res.Todo++
+			case models.TaskStatusInProgress:
+				res.InProgress++
+			case models.TaskStatusDone:
+				res.Done++
+			}
+			if task.Priority == models.TaskPriorityHigh && task.Status != models.TaskStatusDone {
+				res.HighPriority++
+			}
+		}
+		return res, nil
+	})
 	if err != nil {
 		return web.Fail(err)
-	}
-
-	stats := Stats{Total: len(allTasks)}
-	for _, task := range allTasks {
-		switch task.Status {
-		case models.TaskStatusTodo:
-			stats.Todo++
-		case models.TaskStatusInProgress:
-			stats.InProgress++
-		case models.TaskStatusDone:
-			stats.Done++
-		}
-		if task.Priority == models.TaskPriorityHigh && task.Status != models.TaskStatusDone {
-			stats.HighPriority++
-		}
 	}
 
 	query := scopeQuery(model.Query[models.Task]()).
@@ -141,22 +159,41 @@ func Show(r *web.Request) *web.Response {
 		})
 	}
 
-	tasks, err := query.
-		With("project", "assignee").
-		WithWhere("subtasks", func(q *model.Builder[models.Subtask]) *model.Builder[models.Subtask] {
-			return q.OrderBy("id")
-		}).
-		WithWhere("comments", func(q *model.Builder[models.Comment]) *model.Builder[models.Comment] {
-			return q.With("user").OrderByDesc("id")
-		}).
-		WithWhere("attachments", func(q *model.Builder[models.Attachment]) *model.Builder[models.Attachment] {
-			return q.OrderByDesc("id")
-		}).
-		OrderByDesc("created_at").
-		OrderByDesc("id").
-		Get(r)
-	if err != nil {
-		return web.Fail(err)
+	emptyFromLabel := false
+	if parsedLabelID > 0 {
+		labeledIDs, err := db.Table("label_task").WhereEq("label_id", parsedLabelID).Pluck[int64](r, "task_id")
+		if err != nil {
+			return web.Fail(err)
+		}
+		if len(labeledIDs) == 0 {
+			emptyFromLabel = true
+		} else {
+			query = query.WhereIn("id", labeledIDs)
+		}
+	}
+
+	tasks := []models.Task{}
+	if !emptyFromLabel {
+		tasks, err = query.
+			With("project", "assignee").
+			WithWhere("labels", func(q *model.Builder[models.Label]) *model.Builder[models.Label] {
+				return q.OrderBy("name").OrderBy("id")
+			}).
+			WithWhere("subtasks", func(q *model.Builder[models.Subtask]) *model.Builder[models.Subtask] {
+				return q.OrderBy("id")
+			}).
+			WithWhere("comments", func(q *model.Builder[models.Comment]) *model.Builder[models.Comment] {
+				return q.With("user").OrderByDesc("id")
+			}).
+			WithWhere("attachments", func(q *model.Builder[models.Attachment]) *model.Builder[models.Attachment] {
+				return q.OrderByDesc("id")
+			}).
+			OrderByDesc("created_at").
+			OrderByDesc("id").
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	liveEvent := events.WorkspaceUpdated{UserID: user.ID}

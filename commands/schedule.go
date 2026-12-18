@@ -11,4 +11,6 @@ import (
 func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command("inspire").Hourly()
 	s.Job(jobs.SendTaskDueReminders{}).DailyAt("08:00")
+	s.Command("workflow:recover").EveryFiveMinutes()
+	s.Command("workflow:prune").Daily()
 }

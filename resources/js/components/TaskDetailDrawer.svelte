@@ -18,6 +18,22 @@
     const subtasks = $derived(task.subtasks ?? []);
     const comments = $derived(task.comments ?? []);
     const attachments = $derived(task.attachments ?? []);
+    const taskLabels = $derived(task.labels ?? []);
+    const projectLabels = $derived(
+        task.project_id ? (projects.find((p) => p.id === task.project_id)?.labels ?? []) : [],
+    );
+
+    function toggleTaskLabel(labelId: number) {
+        const currentIds = taskLabels.map((l) => l.id);
+        const nextIds = currentIds.includes(labelId)
+            ? currentIds.filter((id) => id !== labelId)
+            : [...currentIds, labelId];
+        router.patch(
+            `/tasks/${task.id}`,
+            { label_ids: nextIds },
+            { preserveScroll: true, preserveState: true },
+        );
+    }
 
     const completedSubtasks = $derived(subtasks.filter((s) => s.completed).length);
     const subtaskProgress = $derived(
@@ -248,6 +264,30 @@
             <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5 text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-300">
                 {task.description || 'No description added for this task.'}
             </div>
+
+            {#if projectLabels.length > 0}
+                <div class="space-y-2">
+                    <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Labels</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        {#each projectLabels as label (label.id)}
+                            {@const style = getProjectColorStyle(label.color)}
+                            {@const active = taskLabels.some((l) => l.id === label.id)}
+                            <button
+                                type="button"
+                                onclick={() => toggleTaskLabel(label.id)}
+                                class={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${
+                                    active
+                                        ? `${style.badge} ring-1 ${style.ring}`
+                                        : 'border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400'
+                                }`}
+                            >
+                                <span class={`h-1.5 w-1.5 rounded-full ${style.dot}`}></span>
+                                <span>{label.name}</span>
+                            </button>
+                        {/each}
+                    </div>
+                </div>
+            {/if}
         </section>
 
         <!-- Subtasks Checklist -->

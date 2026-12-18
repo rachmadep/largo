@@ -13,6 +13,8 @@ const (
 	NotificationKindDueSoon        = "task_due_soon"
 	NotificationKindProjectInvited = "project_invited"
 	NotificationKindTaskAssigned   = "task_assigned"
+	NotificationKindExportReady    = "export_ready"
+	NotificationKindSprintRollover = "sprint_rollover"
 )
 
 type Notification struct {

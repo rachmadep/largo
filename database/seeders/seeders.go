@@ -903,5 +903,72 @@ func seedSharedCollaboration(ctx context.Context, demoUser, nadiaUser models.Use
 		}
 	}
 
+	return seedProjectLabels(ctx, demoProjects, demoTasks)
+}
+
+func seedProjectLabels(ctx context.Context, demoProjects []models.Project, demoTasks []models.Task) error {
+	labelSpecs := []struct {
+		Name  string
+		Color string
+	}{
+		{"Backend", "indigo"},
+		{"Frontend", "sky"},
+		{"Design", "violet"},
+		{"Bug", "rose"},
+		{"Urgent", "amber"},
+		{"Docs", "emerald"},
+	}
+
+	labelsByProject := make(map[int64]map[string]models.Label, len(demoProjects))
+	for _, proj := range demoProjects {
+		existing, err := model.Query[models.Label]().WhereEq("project_id", proj.ID).Get(ctx)
+		if err != nil {
+			return err
+		}
+		existingMap := make(map[string]models.Label, len(existing)+len(labelSpecs))
+		for _, lbl := range existing {
+			existingMap[lbl.Name] = lbl
+		}
+		for _, spec := range labelSpecs {
+			if _, ok := existingMap[spec.Name]; ok {
+				continue
+			}
+			lbl := models.Label{
+				ProjectID: proj.ID,
+				Name:      spec.Name,
+				Color:     spec.Color,
+			}
+			if err := model.Create(ctx, &lbl); err != nil {
+				return err
+			}
+			existingMap[spec.Name] = lbl
+		}
+		labelsByProject[proj.ID] = existingMap
+	}
+
+	for i := range demoTasks {
+		task := demoTasks[i]
+		if task.ProjectID == nil {
+			continue
+		}
+		projLabels := labelsByProject[*task.ProjectID]
+		var toAttach []models.Label
+		switch i % 4 {
+		case 0:
+			toAttach = []models.Label{projLabels["Backend"]}
+		case 1:
+			toAttach = []models.Label{projLabels["Frontend"], projLabels["Design"]}
+		case 2:
+			toAttach = []models.Label{projLabels["Urgent"]}
+		case 3:
+			toAttach = []models.Label{projLabels["Docs"]}
+		}
+		if len(toAttach) > 0 {
+			if _, err := model.AttachMissing(ctx, &task, toAttach...); err != nil {
+				return err
+			}
+		}
+	}
+
 	return nil
 }

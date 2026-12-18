@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -59,7 +60,15 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Welcome to Largo! Your workspace is ready.")
+	if err := auth.SendVerificationLink(r, &user); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := actions.AutoAcceptInvitationsForUser(r, &user); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Welcome to Largo! Check your email to verify your address.")
 
 	return web.RedirectRoute("dashboard")
 }

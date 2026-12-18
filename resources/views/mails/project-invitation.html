@@ -1,0 +1,9 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>You&apos;re invited to collaborate on {{.ProjectName}}</h1>
+<p><strong>{{.InviterName}}</strong> invited you to join the <strong>{{.ProjectName}}</strong> project on Largo as a <strong>{{.Role}}</strong>.</p>
+<p>This invitation link expires on {{.ExpiresAt}}. Click below to accept the invitation or create your Largo account.</p>
+
+{{template "mail::button" (dict "Label" "Accept Project Invitation" "URL" .AcceptURL)}}
+{{end}}

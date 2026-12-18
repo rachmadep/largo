@@ -1,9 +1,7 @@
 package tasks
 
 import (
-	"context"
 	"fmt"
-	"slices"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
@@ -19,6 +17,7 @@ import (
 	"app/actions"
 	"app/events"
 	"app/models"
+	"app/rules"
 )
 
 type StoreTask struct {
@@ -29,19 +28,21 @@ type StoreTask struct {
 	Status      string  `json:"status"`
 	Priority    string  `json:"priority"`
 	DueDate     *string `json:"due_date"`
+	LabelIDs    []int64 `json:"label_ids"`
 
 	userID int64
 }
 
 func (f *StoreTask) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.ProjectID, validateAccessibleProject(f.userID, &f.ProjectID)),
-		rule.Field(&f.AssigneeID, validateProjectAssignee(f.userID, func() *int64 { return f.ProjectID }, &f.AssigneeID)),
+		rule.Field(&f.ProjectID, rules.AccessibleProject(f.userID, &f.ProjectID)),
+		rule.Field(&f.AssigneeID, rules.ProjectAssignee(f.userID, func() *int64 { return f.ProjectID }, &f.AssigneeID)),
 		rule.Field(&f.Title, rule.Required, rule.Max(200)),
 		rule.Field(&f.Description, rule.Max(2000)),
 		rule.Field(&f.Status, rule.In(models.TaskStatusTodo, models.TaskStatusInProgress, models.TaskStatusDone)),
 		rule.Field(&f.Priority, rule.In(models.TaskPriorityLow, models.TaskPriorityMedium, models.TaskPriorityHigh)),
 		rule.Field(&f.DueDate, rule.DateFormat("2006-01-02")),
+		rule.Field(&f.LabelIDs, rule.Max(15), rules.ProjectLabels(func() *int64 { return f.ProjectID }, &f.LabelIDs)),
 	)
 }
 
@@ -53,6 +54,7 @@ type UpdateTask struct {
 	Status      validation.Sometimes[string]  `json:"status"`
 	Priority    validation.Sometimes[string]  `json:"priority"`
 	DueDate     validation.Sometimes[*string] `json:"due_date"`
+	LabelIDs    validation.Sometimes[[]int64] `json:"label_ids"`
 
 	userID           int64
 	taskOwnerID      int64
@@ -60,16 +62,18 @@ type UpdateTask struct {
 }
 
 func (f *UpdateTask) Rules() validation.Rules {
+	targetProject := func() *int64 {
+		if f.ProjectID.Present {
+			return f.ProjectID.Value
+		}
+		return f.currentProjectID
+	}
+
 	return validation.For(f,
-		rule.Field(&f.ProjectID, validateAccessibleProject(f.userID, &f.ProjectID.Value)),
-		rule.Field(&f.AssigneeID, validateProjectAssignee(
+		rule.Field(&f.ProjectID, rules.AccessibleProject(f.userID, &f.ProjectID.Value)),
+		rule.Field(&f.AssigneeID, rules.ProjectAssignee(
 			f.taskOwnerID,
-			func() *int64 {
-				if f.ProjectID.Present {
-					return f.ProjectID.Value
-				}
-				return f.currentProjectID
-			},
+			targetProject,
 			&f.AssigneeID.Value,
 		)),
 		rule.Field(&f.Title, rule.Required, rule.Max(200)),
@@ -77,50 +81,8 @@ func (f *UpdateTask) Rules() validation.Rules {
 		rule.Field(&f.Status, rule.Required, rule.In(models.TaskStatusTodo, models.TaskStatusInProgress, models.TaskStatusDone)),
 		rule.Field(&f.Priority, rule.Required, rule.In(models.TaskPriorityLow, models.TaskPriorityMedium, models.TaskPriorityHigh)),
 		rule.Field(&f.DueDate, rule.DateFormat("2006-01-02")),
+		rule.Field(&f.LabelIDs, rule.Max(15), rules.ProjectLabels(targetProject, &f.LabelIDs.Value)),
 	)
-}
-
-func validateAccessibleProject(userID int64, projectIDPtr **int64) rule.Func {
-	return func(ctx context.Context, field validation.Field) error {
-		pid := *projectIDPtr
-		if pid == nil {
-			return nil
-		}
-		allowed, err := models.CanAccessProjectID(ctx, *pid, userID)
-		if err != nil {
-			return err
-		}
-		if !allowed {
-			return field.Fail("The selected project is invalid.")
-		}
-		return nil
-	}
-}
-
-func validateProjectAssignee(fallbackOwnerID int64, getProjectID func() *int64, assigneeIDPtr **int64) rule.Func {
-	return func(ctx context.Context, field validation.Field) error {
-		aid := *assigneeIDPtr
-		if aid == nil {
-			return nil
-		}
-
-		pid := getProjectID()
-		if pid == nil {
-			if *aid != fallbackOwnerID {
-				return field.Fail("Uncategorized tasks can only be assigned to their owner.")
-			}
-			return nil
-		}
-
-		participants, err := models.ProjectParticipantIDs(ctx, *pid)
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(participants, *aid) {
-			return field.Fail("The selected assignee is not a member of this project.")
-		}
-		return nil
-	}
 }
 
 func Store(r *web.Request) *web.Response {
@@ -155,8 +117,14 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if len(form.LabelIDs) > 0 {
+		if _, err := model.Sync(r, &task, "labels", form.LabelIDs); err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	if form.AssigneeID != nil && *form.AssigneeID != user.ID {
-		if err := notifyAssignee(r, *form.AssigneeID, user.Name, &task); err != nil {
+		if err := actions.NotifyTaskAssignee(r, *form.AssigneeID, user.Name, &task); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -219,11 +187,24 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	projectChanged := (oldProjectID == nil && task.ProjectID != nil) ||
+		(oldProjectID != nil && task.ProjectID == nil) ||
+		(oldProjectID != nil && task.ProjectID != nil && *oldProjectID != *task.ProjectID)
+	if form.LabelIDs.Present {
+		if _, err := model.Sync(r, &task, "labels", form.LabelIDs.Value); err != nil {
+			return web.Fail(err)
+		}
+	} else if projectChanged {
+		if _, err := model.Sync(r, &task, "labels", []int64{}); err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	if form.AssigneeID.Present && form.AssigneeID.Value != nil {
 		newAssigneeID := *form.AssigneeID.Value
 		changed := oldAssigneeID == nil || *oldAssigneeID != newAssigneeID
 		if changed && newAssigneeID != currentUser.ID {
-			if err := notifyAssignee(r, newAssigneeID, currentUser.Name, &task); err != nil {
+			if err := actions.NotifyTaskAssignee(r, newAssigneeID, currentUser.Name, &task); err != nil {
 				return web.Fail(err)
 			}
 		}
@@ -308,18 +289,4 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Task deleted.")
 
 	return web.Back()
-}
-
-func notifyAssignee(r *web.Request, assigneeID int64, actorName string, task *models.Task) error {
-	actionURL := fmt.Sprintf("/dashboard?task=%d", task.ID)
-	taskID := task.ID
-	notif := models.Notification{
-		UserID:    assigneeID,
-		TaskID:    &taskID,
-		Kind:      models.NotificationKindTaskAssigned,
-		Title:     fmt.Sprintf("Assigned to task: %s", task.Title),
-		Body:      fmt.Sprintf("%s assigned this task to you (%s priority).", actorName, task.Priority),
-		ActionURL: &actionURL,
-	}
-	return model.Create(r, &notif)
 }

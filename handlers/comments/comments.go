@@ -79,12 +79,12 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := auth.Authorize(r, models.UpdateTask(&task)); err != nil {
+	comment, err := model.Related[models.Comment](&task).FromRoute(r)
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	comment, err := model.Related[models.Comment](&task).FromRoute(r)
-	if err != nil {
+	if err := auth.Authorize(r, models.DeleteComment(&task, &comment)); err != nil {
 		return web.Fail(err)
 	}
 

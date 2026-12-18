@@ -5,15 +5,22 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/apitokens"
 	"app/handlers/attachments"
+	"app/handlers/automations"
 	"app/handlers/comments"
 	"app/handlers/dashboard"
+	"app/handlers/exports"
 	"app/handlers/insights"
+	"app/handlers/labels"
 	"app/handlers/notificationreads"
 	"app/handlers/notifications"
+	"app/handlers/passwords"
+	"app/handlers/projectinvitations"
 	"app/handlers/projectmembers"
 	"app/handlers/projects"
 	"app/handlers/registrations"
@@ -22,25 +29,49 @@ import (
 	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/subtasks"
+	"app/handlers/taskbatches"
 	"app/handlers/tasks"
+	"app/handlers/verification"
 	"app/handlers/welcome"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", welcome.Show).Name("home")
+	route.Get("/invitations/{token}", projectinvitations.Show).Name("invitations.show")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
 		route.Get("/register", registrations.Create).Name("register")
-		route.Post("/register", registrations.Store)
+		route.Post("/register", registrations.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("register"))
+		route.Get("/forgot-password", passwords.Create).Name("password.request")
+		route.Post("/forgot-password", passwords.Store).
+			Middleware(middleware.ThrottlePerMinute(5).WithBucket("password-forgot"))
+		route.Get("/reset-password/{token}", passwords.Edit).Name("password.reset")
+		route.Post("/reset-password", passwords.Update).
+			Middleware(middleware.ThrottlePerMinute(5).WithBucket("password-reset"))
 	})
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
 
+		route.Get("/email/verify", verification.Notice).Name("verification.notice")
+		route.Post("/email/verification-notification", verification.Store).Name("verification.send").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-resend"))
+		route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
+
+		route.Post("/invitations/{token}/accept", projectinvitations.Accept).Name("invitations.accept")
+
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Get("/insights", insights.Show).Name("insights.index")
+		route.Get("/automations", automations.Index).Name("automations.index")
+		route.Post("/exports", exports.Store).Name("exports.store")
+		route.Get("/exports/{export}", exports.Show).Name("exports.show")
+		route.Post("/projects/{project}/rollover", automations.StartRollover).Name("projects.rollover.store")
+		route.Post("/automations/runs/{run}/retry", automations.RetryRun).Name("automations.runs.retry")
+		route.Post("/automations/runs/{run}/cancel", automations.CancelRun).Name("automations.runs.cancel")
 		route.Get("/search", search.Index).Name("search.index")
 
 		route.Get("/projects", projects.Index).Name("projects.index")
@@ -50,7 +81,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/projects/{project}/members", projectmembers.Store).Name("projects.members.store")
 		route.Patch("/projects/{project}/members/{member}", projectmembers.Update).Name("projects.members.update")
 		route.Delete("/projects/{project}/members/{member}", projectmembers.Destroy).Name("projects.members.destroy")
+		route.Delete("/projects/{project}/invitations/{invitation}", projectinvitations.Destroy).Name("projects.invitations.destroy")
+		route.Post("/projects/{project}/labels", labels.Store).Name("projects.labels.store")
+		route.Patch("/projects/{project}/labels/{label}", labels.Update).Name("projects.labels.update")
+		route.Delete("/projects/{project}/labels/{label}", labels.Destroy).Name("projects.labels.destroy")
 
+		route.Post("/tasks/bulk", taskbatches.Store).Name("tasks.bulk")
 		route.Post("/tasks", tasks.Store).Name("tasks.store")
 		route.Patch("/tasks/{task}", tasks.Update).Name("tasks.update")
 		route.Delete("/tasks/{task}", tasks.Destroy).Name("tasks.destroy")
@@ -69,6 +105,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings", settings.Edit).Name("settings.edit")
 		route.Patch("/settings/profile", settings.UpdateProfile).Name("settings.profile.update")
 		route.Put("/settings/password", settings.UpdatePassword).Name("settings.password.update")
+		route.Post("/settings/tokens", apitokens.Store).Name("settings.tokens.store").
+			Middleware(auth.RequireVerifiedEmail{})
+		route.Delete("/settings/tokens/{token}", apitokens.Destroy).Name("settings.tokens.destroy")
 
 		route.Patch("/notifications/{notification}", notifications.Update).Name("notifications.update")
 		route.Delete("/notifications/{notification}", notifications.Destroy).Name("notifications.destroy")

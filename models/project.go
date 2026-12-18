@@ -23,10 +23,12 @@ type Project struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 
-	User       *User           `json:"user,omitzero" model:"belongs_to"`
-	Members    []ProjectMember `json:"members,omitzero" model:"has_many"`
-	Tasks      []Task          `json:"tasks,omitzero" model:"has_many"`
-	TasksCount *int            `json:"tasks_count,omitzero" model:"count"`
+	User        *User               `json:"user,omitzero" model:"belongs_to"`
+	Members     []ProjectMember     `json:"members,omitzero" model:"has_many"`
+	Invitations []ProjectInvitation `json:"invitations,omitzero" model:"has_many"`
+	Labels      []Label             `json:"labels,omitzero" model:"has_many"`
+	Tasks       []Task              `json:"tasks,omitzero" model:"has_many"`
+	TasksCount  *int                `json:"tasks_count,omitzero" model:"count"`
 }
 
 func AccessibleProjectIDs(ctx context.Context, userID int64) ([]int64, error) {

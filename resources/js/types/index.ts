@@ -22,6 +22,27 @@ export interface ProjectMember {
     user?: User | null;
 }
 
+export interface ProjectInvitation {
+    id: number;
+    project_id: number;
+    inviter_id: number;
+    email: string;
+    role: ProjectRole;
+    expires_at: string;
+    accepted_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Label {
+    id: number;
+    project_id: number;
+    name: string;
+    color: ProjectColor;
+    created_at: string;
+    updated_at: string;
+}
+
 export interface Project {
     id: number;
     user_id: number;
@@ -33,6 +54,8 @@ export interface Project {
     updated_at: string;
     user?: User | null;
     members?: ProjectMember[];
+    invitations?: ProjectInvitation[];
+    labels?: Label[];
 }
 
 export interface Subtask {
@@ -79,6 +102,7 @@ export interface Task {
     updated_at: string;
     project?: Project | null;
     assignee?: User | null;
+    labels?: Label[];
     subtasks?: Subtask[];
     comments?: Comment[];
     attachments?: Attachment[];
@@ -97,10 +121,17 @@ export interface TaskFilters {
     status: string;
     priority: string;
     project_id: string;
+    label_id: string;
     view: string;
 }
 
-export type NotificationKind = 'task_overdue' | 'task_due_soon' | 'project_invited' | 'task_assigned';
+export type NotificationKind =
+    | 'task_overdue'
+    | 'task_due_soon'
+    | 'project_invited'
+    | 'task_assigned'
+    | 'export_ready'
+    | 'sprint_rollover';
 
 export interface WorkspaceNotification {
     id: number;
@@ -177,6 +208,42 @@ export interface DailyTrendPoint {
     created: number;
     completed: number;
     activities: number;
+}
+
+export interface APIToken {
+    id: number;
+    name: string;
+    token_prefix: string;
+    abilities: string[];
+    last_used_at: string | null;
+    expires_at: string | null;
+    created_at: string;
+}
+
+export interface WorkspaceExport {
+    id: number;
+    user_id: number;
+    project_id: number | null;
+    format: 'csv' | 'json';
+    status: 'queued' | 'processing' | 'completed' | 'failed';
+    workflow_run_id: string | null;
+    file_name: string | null;
+    task_count: number;
+    error_message: string | null;
+    completed_at: string | null;
+    created_at: string;
+    updated_at: string;
+    project?: Project | null;
+}
+
+export interface WorkflowRunSummary {
+    id: string;
+    workflow: string;
+    status: string;
+    attributes?: Record<string, string>;
+    wake_at?: string;
+    created_at: string;
+    finished_at?: string;
 }
 
 export type SharedProps = {

@@ -67,6 +67,12 @@ func Index(r *web.Request) *web.Response {
 			WithWhere("members", func(q *model.Builder[models.ProjectMember]) *model.Builder[models.ProjectMember] {
 				return q.With("user").OrderBy("id")
 			}).
+			WithWhere("invitations", func(q *model.Builder[models.ProjectInvitation]) *model.Builder[models.ProjectInvitation] {
+				return q.WhereNull("accepted_at").OrderByDesc("id")
+			}).
+			WithWhere("labels", func(q *model.Builder[models.Label]) *model.Builder[models.Label] {
+				return q.OrderBy("name").OrderBy("id")
+			}).
 			WithCount("tasks").
 			OrderBy("name").
 			OrderBy("id").

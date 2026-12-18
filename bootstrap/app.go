@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+	"log/slog"
 	"time"
 
 	laravel "go.laravel.com"
@@ -23,6 +25,8 @@ import (
 	"app/resources"
 	"app/routes"
 	"app/services"
+	"app/support/security"
+	"app/workflows"
 )
 
 type SharedNotifications struct {
@@ -39,6 +43,8 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Global.Append(security.Headers{Debug: cfg.App.Debug})
+
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -46,6 +52,17 @@ func Options() laravel.Options {
 				ErrorPage:      "Error",
 				EncryptHistory: true,
 			})
+		},
+		QueryListener: func(ctx context.Context, q db.ExecutedQuery) {
+			if q.Duration > 200*time.Millisecond {
+				slog.WarnContext(
+					ctx,
+					"slow query",
+					"connection", q.Connection,
+					"sql", q.SQL,
+					"duration", q.Duration,
+				)
+			}
 		},
 		Views: resources.Views,
 
@@ -58,6 +75,7 @@ func Options() laravel.Options {
 		Schedule:  commands.Schedule,
 		Listeners: listeners.All,
 		Jobs:      jobs.All,
+		Workflows: workflows.All,
 
 		Services: laravel.BuildServices(services.New),
 	}

@@ -2,20 +2,28 @@ package projectmembers
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
+	"go.laravel.com/mail"
 	"go.laravel.com/model"
+	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/events"
+	"app/mails"
 	"app/models"
 )
 
@@ -24,7 +32,7 @@ type InviteMember struct {
 	Role  string `json:"role"`
 
 	project     models.Project
-	invitedUser models.User
+	invitedUser *models.User
 }
 
 func (f *InviteMember) Rules() validation.Rules {
@@ -33,7 +41,7 @@ func (f *InviteMember) Rules() validation.Rules {
 			user, err := model.Query[models.User]().WhereEq("email", f.Email).First(ctx)
 			if err != nil {
 				if db.IsNotFound(err) {
-					return field.Fail("No Largo account exists for that email address.")
+					return nil
 				}
 				return err
 			}
@@ -53,7 +61,7 @@ func (f *InviteMember) Rules() validation.Rules {
 				return field.Fail("This user is already a member of the project.")
 			}
 
-			f.invitedUser = user
+			f.invitedUser = &user
 			return nil
 		})),
 		rule.Field(&f.Role, rule.In(models.ProjectRoles...)),
@@ -85,13 +93,18 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	invitedUser := form.invitedUser
-
 	role := form.Role
 	if role == "" {
 		role = models.ProjectRoleMember
 	}
 
+	actor := models.CurrentUser(r)
+
+	if form.invitedUser == nil {
+		return storePendingInvitation(r, &project, actor, form.Email, role)
+	}
+
+	invitedUser := *form.invitedUser
 	member := models.ProjectMember{
 		ProjectID: project.ID,
 		UserID:    invitedUser.ID,
@@ -101,7 +114,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	actor := models.CurrentUser(r)
 	actionURL := fmt.Sprintf("/dashboard?project_id=%d", project.ID)
 	notif := models.Notification{
 		UserID:    invitedUser.ID,
@@ -134,6 +146,86 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	inertia.Flash(r, "toast", fmt.Sprintf("%s added to %s.", invitedUser.Name, project.Name))
+
+	return web.Back()
+}
+
+func storePendingInvitation(r *web.Request, project *models.Project, actor *models.User, email, role string) *web.Response {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return web.Fail(err)
+	}
+	plainToken := hex.EncodeToString(raw)
+	sum := sha256.Sum256([]byte(plainToken))
+	tokenHash := hex.EncodeToString(sum[:])
+
+	now := date.Now(r)
+	expiresAt := now.Add(7 * 24 * time.Hour)
+
+	existing, err := model.Query[models.ProjectInvitation]().
+		WhereEq("project_id", project.ID).
+		WhereEq("email", email).
+		WhereNull("accepted_at").
+		First(r)
+	if err != nil && !db.IsNotFound(err) {
+		return web.Fail(err)
+	}
+
+	if err == nil {
+		if err := model.Update(r, &existing, db.Values{
+			"inviter_id": actor.ID,
+			"role":       role,
+			"token_hash": tokenHash,
+			"expires_at": expiresAt,
+		}); err != nil {
+			return web.Fail(err)
+		}
+	} else {
+		inv := models.ProjectInvitation{
+			ProjectID: project.ID,
+			InviterID: actor.ID,
+			Email:     email,
+			Role:      role,
+			TokenHash: tokenHash,
+			ExpiresAt: expiresAt,
+		}
+		if err := model.Create(r, &inv); err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	acceptURL := urls.To(r, "/invitations/"+plainToken)
+	if err := mail.To(mail.Addr(email)).Queue(r, mails.ProjectInvitation{
+		ProjectName: project.Name,
+		InviterName: actor.Name,
+		Role:        role,
+		AcceptURL:   acceptURL,
+		ExpiresAt:   expiresAt.Format("Jan 2, 2006"),
+	}); err != nil {
+		return web.Fail(err)
+	}
+
+	projectID := project.ID
+	if err := event.Dispatch(r, events.ActivityRecorded{
+		UserID:       actor.ID,
+		ProjectID:    &projectID,
+		Action:       "member.invitation_sent",
+		SubjectType:  "invitation",
+		SubjectTitle: email,
+		Details:      fmt.Sprintf("Sent invite link for %s as %s", project.Name, role),
+	}); err != nil {
+		return web.Fail(err)
+	}
+
+	participants, err := models.ProjectParticipantIDs(r, project.ID)
+	if err == nil {
+		if bErr := actions.BroadcastWorkspaceSync(broadcast.ToOthers(r), participants, "project_invitation", "created"); bErr != nil {
+			return web.Fail(bErr)
+		}
+	}
+
+	inertia.Flash(r, "invite_url", acceptURL)
+	inertia.Flash(r, "toast", fmt.Sprintf("Invitation link sent to %s.", email))
 
 	return web.Back()
 }

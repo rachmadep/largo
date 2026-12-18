@@ -1,11 +1,12 @@
 <script lang="ts">
-    import { Form, Link, router, usePage } from '@inertiajs/svelte';
+    import { Link, router, usePage } from '@inertiajs/svelte';
     import ProjectMembersModal from '@/components/ProjectMembersModal.svelte';
     import ProjectPresence from '@/components/ProjectPresence.svelte';
+    import TaskCalendarView from '@/components/TaskCalendarView.svelte';
     import TaskDetailDrawer from '@/components/TaskDetailDrawer.svelte';
     import AppLayout from '@/layouts/AppLayout.svelte';
     import { getProjectColorStyle } from '@/lib/projectColors';
-    import type { Project, SharedProps, Task, TaskFilters, TaskPriority, TaskStats, TaskStatus, User } from '@/types';
+    import type { Label, Project, SharedProps, Task, TaskFilters, TaskPriority, TaskStats, TaskStatus, User } from '@/types';
 
     interface Props {
         tasks: Task[];
@@ -22,17 +23,29 @@
     let statusFilter = $state('');
     let priorityFilter = $state('');
     let projectFilter = $state('');
+    let labelFilter = $state('');
 
     let pendingStatuses = $state<Record<number, TaskStatus>>({});
     let activeDragTaskId: number | null = null;
     let draggedTaskId = $state<number | null>(null);
     let dragOverStatus = $state<TaskStatus | null>(null);
 
+    let selectedTaskIds = $state<number[]>([]);
+    let bulkBusy = $state(false);
+
     let modalOpen = $state(false);
     let editingTask = $state<Task | null>(null);
     let modalDefaultStatus = $state<TaskStatus>('todo');
+    let modalTitle = $state('');
+    let modalDescription = $state('');
+    let modalStatus = $state<TaskStatus>('todo');
+    let modalPriority = $state<TaskPriority>('medium');
+    let modalDueDate = $state('');
     let modalProjectId = $state('');
     let modalAssigneeId = $state('');
+    let modalLabelIds = $state<number[]>([]);
+    let modalSaving = $state(false);
+    let modalErrors = $state<Record<string, string>>({});
     let membersModalProjectId = $state<number | null>(null);
     let selectedTaskId = $state<number | null>(null);
     let deletingId = $state<number | null>(null);
@@ -42,6 +55,7 @@
         statusFilter = filters.status ?? '';
         priorityFilter = filters.priority ?? '';
         projectFilter = filters.project_id ?? '';
+        labelFilter = filters.label_id ?? '';
     });
 
     $effect(() => {
@@ -118,7 +132,9 @@
         return next;
     });
 
-    const viewMode = $derived<'board' | 'list'>(filters.view === 'list' ? 'list' : 'board');
+    const viewMode = $derived<'board' | 'list' | 'calendar'>(
+        filters.view === 'list' ? 'list' : filters.view === 'calendar' ? 'calendar' : 'board',
+    );
 
     const KANBAN_COLUMNS: { status: TaskStatus; label: string; dotClass: string }[] = [
         { status: 'todo', label: 'To Do', dotClass: 'bg-zinc-400' },
@@ -155,7 +171,9 @@
     const completionRate = $derived(
         displayedStats.total > 0 ? Math.round((displayedStats.done / displayedStats.total) * 100) : 0,
     );
-    const hasActiveFilters = $derived(Boolean(filters.search || filters.status || filters.priority || filters.project_id));
+    const hasActiveFilters = $derived(
+        Boolean(filters.search || filters.status || filters.priority || filters.project_id || filters.label_id),
+    );
 
     const activeProject = $derived(
         filters.project_id && filters.project_id !== 'none'
@@ -199,6 +217,105 @@
         return list;
     });
 
+    const modalLabels = $derived.by<Label[]>(() => {
+        const project = modalProjectId ? projects.find((p) => String(p.id) === modalProjectId) : null;
+        return project?.labels ?? [];
+    });
+
+    const allAvailableLabels = $derived.by<Label[]>(() => {
+        if (activeProject) {
+            return activeProject.labels ?? [];
+        }
+        const list: Label[] = [];
+        for (const p of projects) {
+            for (const lbl of p.labels ?? []) {
+                list.push(lbl);
+            }
+        }
+        return list;
+    });
+
+    function toggleTaskSelection(taskId: number) {
+        if (selectedTaskIds.includes(taskId)) {
+            selectedTaskIds = selectedTaskIds.filter((id) => id !== taskId);
+        } else {
+            selectedTaskIds = [...selectedTaskIds, taskId];
+        }
+    }
+
+    function runBulkAction(action: 'status' | 'priority' | 'delete', value?: string) {
+        if (selectedTaskIds.length === 0) return;
+        if (action === 'delete' && !window.confirm(`Delete ${selectedTaskIds.length} selected tasks permanently?`)) {
+            return;
+        }
+        bulkBusy = true;
+        const payload: {
+            task_ids: number[];
+            action: 'status' | 'priority' | 'delete';
+            status?: string;
+            priority?: string;
+        } = {
+            task_ids: selectedTaskIds,
+            action,
+        };
+        if (action === 'status' && value) payload.status = value;
+        if (action === 'priority' && value) payload.priority = value;
+
+        router.post('/tasks/bulk', payload, {
+            preserveScroll: true,
+            onSuccess: () => {
+                selectedTaskIds = [];
+            },
+            onFinish: () => {
+                bulkBusy = false;
+            },
+        });
+    }
+
+    function toggleModalLabel(labelId: number) {
+        if (modalLabelIds.includes(labelId)) {
+            modalLabelIds = modalLabelIds.filter((id) => id !== labelId);
+        } else {
+            modalLabelIds = [...modalLabelIds, labelId];
+        }
+    }
+
+    function submitTaskForm(event: SubmitEvent) {
+        event.preventDefault();
+        modalSaving = true;
+        modalErrors = {};
+
+        const payload = {
+            project_id: modalProjectId ? Number(modalProjectId) : null,
+            assignee_id: modalAssigneeId ? Number(modalAssigneeId) : null,
+            title: modalTitle,
+            description: modalDescription.trim() === '' ? null : modalDescription,
+            status: modalStatus,
+            priority: modalPriority,
+            due_date: modalDueDate || null,
+            label_ids: modalProjectId ? modalLabelIds : [],
+        };
+
+        const options = {
+            preserveScroll: true,
+            onSuccess: () => {
+                closeModal();
+            },
+            onError: (errs: Record<string, string>) => {
+                modalErrors = errs;
+            },
+            onFinish: () => {
+                modalSaving = false;
+            },
+        };
+
+        if (editingTask) {
+            router.patch(`/tasks/${editingTask.id}`, payload, options);
+        } else {
+            router.post('/tasks', payload, options);
+        }
+    }
+
     function userInitials(name?: string | null): string {
         return (name ?? 'U')
             .split(' ')
@@ -217,6 +334,7 @@
         status?: string;
         priority?: string;
         project_id?: string;
+        label_id?: string;
         view?: string;
     } = {}) {
         const params: Record<string, string> = {};
@@ -224,13 +342,15 @@
         const st = next.status ?? statusFilter;
         const pr = next.priority ?? priorityFilter;
         const pj = next.project_id ?? projectFilter;
+        const lb = next.label_id ?? labelFilter;
         const vw = next.view ?? viewMode;
 
         if (q) params.search = q;
         if (st) params.status = st;
         if (pr) params.priority = pr;
         if (pj) params.project_id = pj;
-        if (vw === 'list') params.view = 'list';
+        if (lb) params.label_id = lb;
+        if (vw === 'list' || vw === 'calendar') params.view = vw;
 
         router.get('/dashboard', params, {
             preserveState: true,
@@ -244,23 +364,38 @@
         statusFilter = '';
         priorityFilter = '';
         projectFilter = '';
-        const params: Record<string, string> = viewMode === 'list' ? { view: 'list' } : {};
+        labelFilter = '';
+        const params: Record<string, string> = viewMode !== 'board' ? { view: viewMode } : {};
         router.get('/dashboard', params, { preserveState: true, preserveScroll: true, replace: true });
     }
 
-    function openCreateModal(defaultStatus: TaskStatus = 'todo') {
+    function openCreateModal(defaultStatus: TaskStatus = 'todo', defaultDueDate = '') {
         editingTask = null;
         modalDefaultStatus = defaultStatus;
+        modalTitle = '';
+        modalDescription = '';
+        modalStatus = defaultStatus;
+        modalPriority = 'medium';
+        modalDueDate = defaultDueDate;
         modalProjectId = filters.project_id && filters.project_id !== 'none' ? filters.project_id : '';
         modalAssigneeId = '';
+        modalLabelIds = [];
+        modalErrors = {};
         modalOpen = true;
     }
 
     function openEditModal(task: Task) {
         editingTask = task;
         modalDefaultStatus = task.status;
+        modalTitle = task.title;
+        modalDescription = task.description ?? '';
+        modalStatus = task.status;
+        modalPriority = task.priority;
+        modalDueDate = task.due_date ?? '';
         modalProjectId = task.project_id ? String(task.project_id) : '';
         modalAssigneeId = task.assignee_id ? String(task.assignee_id) : '';
+        modalLabelIds = (task.labels ?? []).map((l) => l.id);
+        modalErrors = {};
         modalOpen = true;
     }
 
@@ -420,6 +555,20 @@
                 }`}
             >
                 List
+            </button>
+            <button
+                type="button"
+                onclick={() => {
+                    statusFilter = '';
+                    applyFilters({ view: 'calendar', status: '' });
+                }}
+                class={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                    viewMode === 'calendar'
+                        ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100'
+                        : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                }`}
+            >
+                Calendar
             </button>
         </div>
 
@@ -610,6 +759,20 @@
                     <option value="low">Low</option>
                 </select>
 
+                {#if allAvailableLabels.length > 0}
+                    <select
+                        aria-label="Filter by label"
+                        bind:value={labelFilter}
+                        onchange={(e) => applyFilters({ label_id: e.currentTarget.value })}
+                        class="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                    >
+                        <option value="">All Labels</option>
+                        {#each allAvailableLabels as lbl (lbl.id)}
+                            <option value={String(lbl.id)}>{lbl.name}</option>
+                        {/each}
+                    </select>
+                {/if}
+
                 <button
                     type="submit"
                     class="rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
@@ -700,17 +863,27 @@
                         {:else}
                             {#each columnTasks as task (task.id)}
                                 {@const projectStyle = task.project ? getProjectColorStyle(task.project.color) : null}
+                                {@const isSelected = selectedTaskIds.includes(task.id)}
                                 <article
                                     draggable={true}
                                     ondragstart={(e) => handleDragStart(e, task)}
                                     ondragend={handleDragEnd}
-                                    class={`group select-none cursor-grab rounded-xl border border-zinc-200 bg-white p-3.5 shadow-2xs transition active:cursor-grabbing dark:border-zinc-800 dark:bg-[#171716] ${
+                                    class={`group select-none cursor-grab rounded-xl border bg-white p-3.5 shadow-2xs transition active:cursor-grabbing dark:bg-[#171716] ${
                                         draggedTaskId === task.id
-                                            ? 'opacity-50 ring-2 ring-zinc-400'
-                                            : 'hover:border-zinc-300 dark:hover:border-zinc-700'
+                                            ? 'border-zinc-200 opacity-50 ring-2 ring-zinc-400 dark:border-zinc-800'
+                                            : isSelected
+                                              ? 'border-indigo-500 ring-2 ring-indigo-500/20'
+                                              : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700'
                                     }`}
                                 >
                                     <div class="mb-2 flex flex-wrap items-center gap-1.5">
+                                        <input
+                                            type="checkbox"
+                                            aria-label={`Select task ${task.title}`}
+                                            checked={isSelected}
+                                            onchange={() => toggleTaskSelection(task.id)}
+                                            class="h-3.5 w-3.5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
+                                        />
                                         {#if task.project && projectStyle}
                                             <span
                                                 class={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${projectStyle.badge}`}
@@ -753,6 +926,18 @@
                                         <p class="mt-1 line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
                                             {task.description}
                                         </p>
+                                    {/if}
+
+                                    {#if (task.labels?.length ?? 0) > 0}
+                                        <div class="mt-2 flex flex-wrap gap-1">
+                                            {#each task.labels ?? [] as lbl (lbl.id)}
+                                                {@const lblStyle = getProjectColorStyle(lbl.color)}
+                                                <span class={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${lblStyle.badge}`}>
+                                                    <span class={`h-1 w-1 rounded-full ${lblStyle.dot}`}></span>
+                                                    {lbl.name}
+                                                </span>
+                                            {/each}
+                                        </div>
                                     {/if}
 
                                     {#if (task.subtasks?.length ?? 0) > 0 || (task.comments?.length ?? 0) > 0 || (task.attachments?.length ?? 0) > 0}
@@ -850,6 +1035,12 @@
                 </div>
             {/each}
         </section>
+    {:else if viewMode === 'calendar'}
+        <TaskCalendarView
+            tasks={displayedTasks}
+            onSelectTask={(id) => (selectedTaskId = id)}
+            onCreateForDate={(isoDate) => openCreateModal('todo', isoDate)}
+        />
     {:else}
         <!-- List View -->
         <section class="mt-5 space-y-3">
@@ -886,9 +1077,23 @@
             {:else}
                 {#each displayedTasks as task (task.id)}
                     {@const projectStyle = task.project ? getProjectColorStyle(task.project.color) : null}
-                    <article class="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-300 sm:flex-row sm:items-center sm:p-5 dark:border-zinc-800 dark:bg-[#141413] dark:hover:border-zinc-700">
+                    {@const isSelected = selectedTaskIds.includes(task.id)}
+                    <article
+                        class={`flex flex-col justify-between gap-4 rounded-2xl border bg-white p-4 transition sm:flex-row sm:items-center sm:p-5 dark:bg-[#141413] ${
+                            isSelected
+                                ? 'border-indigo-500 ring-2 ring-indigo-500/20'
+                                : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700'
+                        }`}
+                    >
                         <div class="min-w-0 flex-1 space-y-1.5">
                             <div class="flex flex-wrap items-center gap-2">
+                                <input
+                                    type="checkbox"
+                                    aria-label={`Select task ${task.title}`}
+                                    checked={isSelected}
+                                    onchange={() => toggleTaskSelection(task.id)}
+                                    class="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
+                                />
                                 {#if task.project && projectStyle}
                                     <span
                                         class={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${projectStyle.badge}`}
@@ -920,6 +1125,13 @@
                                         {task.assignee.name}
                                     </span>
                                 {/if}
+                                {#each task.labels ?? [] as lbl (lbl.id)}
+                                    {@const lblStyle = getProjectColorStyle(lbl.color)}
+                                    <span class={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${lblStyle.badge}`}>
+                                        <span class={`h-1.5 w-1.5 rounded-full ${lblStyle.dot}`}></span>
+                                        {lbl.name}
+                                    </span>
+                                {/each}
                             </div>
 
                             <button
@@ -1018,197 +1230,276 @@
                     </button>
                 </div>
 
-                {#key editingTask ? `edit-${editingTask.id}` : `create-${modalDefaultStatus}-${modalDefaultProjectId}`}
-                    <Form
-                        action={editingTask ? `/tasks/${editingTask.id}` : '/tasks'}
-                        method={editingTask ? 'patch' : 'post'}
-                        onSuccess={closeModal}
-                        options={{ preserveScroll: true }}
-                        class="space-y-4"
-                    >
-                        {#snippet children({ errors, processing })}
-                            <div>
-                                <label
-                                    for="task-title"
-                                    class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                                >
-                                    Title
-                                </label>
-                                <input
-                                    id="task-title"
-                                    name="title"
-                                    type="text"
-                                    required
-                                    value={editingTask?.title ?? ''}
-                                    placeholder="e.g., Ship authentication flow"
-                                    class="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                                />
-                                {#if errors.title}
-                                    <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.title}</p>
-                                {/if}
+                <form onsubmit={submitTaskForm} class="space-y-4">
+                    <div>
+                        <label
+                            for="task-title"
+                            class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                        >
+                            Title
+                        </label>
+                        <input
+                            id="task-title"
+                            name="title"
+                            type="text"
+                            required
+                            bind:value={modalTitle}
+                            placeholder="e.g., Ship authentication flow"
+                            class="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                        />
+                        {#if modalErrors.title}
+                            <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{modalErrors.title}</p>
+                        {/if}
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label
+                                for="task-project"
+                                class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                            >
+                                Project / Category
+                            </label>
+                            <select
+                                id="task-project"
+                                name="project_id"
+                                bind:value={modalProjectId}
+                                onchange={() => {
+                                    modalLabelIds = [];
+                                    if (
+                                        modalAssigneeId &&
+                                        !modalAssignees.some((u) => String(u.id) === modalAssigneeId)
+                                    ) {
+                                        modalAssigneeId = '';
+                                    }
+                                }}
+                                class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            >
+                                <option value="">Uncategorized</option>
+                                {#each projects as project (project.id)}
+                                    <option value={String(project.id)}>{project.name}</option>
+                                {/each}
+                            </select>
+                            {#if modalErrors.project_id}
+                                <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{modalErrors.project_id}</p>
+                            {/if}
+                        </div>
+
+                        <div>
+                            <label
+                                for="task-assignee"
+                                class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                            >
+                                Assignee
+                            </label>
+                            <select
+                                id="task-assignee"
+                                name="assignee_id"
+                                bind:value={modalAssigneeId}
+                                class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            >
+                                <option value="">Unassigned</option>
+                                {#each modalAssignees as person (person.id)}
+                                    <option value={String(person.id)}>{person.name}</option>
+                                {/each}
+                            </select>
+                            {#if modalErrors.assignee_id}
+                                <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{modalErrors.assignee_id}</p>
+                            {/if}
+                        </div>
+                    </div>
+
+                    {#if modalLabels.length > 0}
+                        <div>
+                            <span class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                                Labels
+                            </span>
+                            <div class="flex flex-wrap gap-1.5">
+                                {#each modalLabels as lbl (lbl.id)}
+                                    {@const lblStyle = getProjectColorStyle(lbl.color)}
+                                    {@const checked = modalLabelIds.includes(lbl.id)}
+                                    <button
+                                        type="button"
+                                        onclick={() => toggleModalLabel(lbl.id)}
+                                        class={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                                            checked
+                                                ? `${lblStyle.badge} ring-1 ${lblStyle.ring}`
+                                                : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400'
+                                        }`}
+                                    >
+                                        <span class={`h-1.5 w-1.5 rounded-full ${lblStyle.dot}`}></span>
+                                        <span>{lbl.name}</span>
+                                    </button>
+                                {/each}
                             </div>
+                        </div>
+                    {/if}
 
-                            <div class="grid gap-4 sm:grid-cols-2">
-                                <div>
-                                    <label
-                                        for="task-project"
-                                        class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                                    >
-                                        Project / Category
-                                    </label>
-                                    <select
-                                        id="task-project"
-                                        name="project_id"
-                                        bind:value={modalProjectId}
-                                        onchange={() => {
-                                            if (
-                                                modalAssigneeId &&
-                                                !modalAssignees.some((u) => String(u.id) === modalAssigneeId)
-                                            ) {
-                                                modalAssigneeId = '';
-                                            }
-                                        }}
-                                        class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                                    >
-                                        <option value="">Uncategorized</option>
-                                        {#each projects as project (project.id)}
-                                            <option value={String(project.id)}>{project.name}</option>
-                                        {/each}
-                                    </select>
-                                    {#if errors.project_id}
-                                        <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.project_id}</p>
-                                    {/if}
-                                </div>
+                    <div>
+                        <label
+                            for="task-description"
+                            class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                        >
+                            Description
+                        </label>
+                        <textarea
+                            id="task-description"
+                            name="description"
+                            rows={3}
+                            bind:value={modalDescription}
+                            placeholder="Optional notes or acceptance criteria..."
+                            class="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                        ></textarea>
+                        {#if modalErrors.description}
+                            <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{modalErrors.description}</p>
+                        {/if}
+                    </div>
 
-                                <div>
-                                    <label
-                                        for="task-assignee"
-                                        class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                                    >
-                                        Assignee
-                                    </label>
-                                    <select
-                                        id="task-assignee"
-                                        name="assignee_id"
-                                        bind:value={modalAssigneeId}
-                                        class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                                    >
-                                        <option value="">Unassigned</option>
-                                        {#each modalAssignees as person (person.id)}
-                                            <option value={String(person.id)}>{person.name}</option>
-                                        {/each}
-                                    </select>
-                                    {#if errors.assignee_id}
-                                        <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.assignee_id}</p>
-                                    {/if}
-                                </div>
-                            </div>
+                    <div class="grid gap-4 sm:grid-cols-3">
+                        <div>
+                            <label
+                                for="task-status"
+                                class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                            >
+                                Status
+                            </label>
+                            <select
+                                id="task-status"
+                                name="status"
+                                bind:value={modalStatus}
+                                class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            >
+                                <option value="todo">To Do</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="done">Done</option>
+                            </select>
+                            {#if modalErrors.status}
+                                <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{modalErrors.status}</p>
+                            {/if}
+                        </div>
 
-                            <div>
-                                <label
-                                    for="task-description"
-                                    class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                                >
-                                    Description
-                                </label>
-                                <textarea
-                                    id="task-description"
-                                    name="description"
-                                    rows={3}
-                                    value={editingTask?.description ?? ''}
-                                    placeholder="Optional notes or acceptance criteria..."
-                                    class="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                                ></textarea>
-                                {#if errors.description}
-                                    <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.description}</p>
-                                {/if}
-                            </div>
+                        <div>
+                            <label
+                                for="task-priority"
+                                class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                            >
+                                Priority
+                            </label>
+                            <select
+                                id="task-priority"
+                                name="priority"
+                                bind:value={modalPriority}
+                                class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            >
+                                <option value="low">Low</option>
+                                <option value="medium">Medium</option>
+                                <option value="high">High</option>
+                            </select>
+                            {#if modalErrors.priority}
+                                <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{modalErrors.priority}</p>
+                            {/if}
+                        </div>
 
-                            <div class="grid gap-4 sm:grid-cols-3">
-                                <div>
-                                    <label
-                                        for="task-status"
-                                        class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                                    >
-                                        Status
-                                    </label>
-                                    <select
-                                        id="task-status"
-                                        name="status"
-                                        value={editingTask?.status ?? modalDefaultStatus}
-                                        class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                                    >
-                                        <option value="todo">To Do</option>
-                                        <option value="in_progress">In Progress</option>
-                                        <option value="done">Done</option>
-                                    </select>
-                                    {#if errors.status}
-                                        <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.status}</p>
-                                    {/if}
-                                </div>
+                        <div>
+                            <label
+                                for="task-due-date"
+                                class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                            >
+                                Due Date
+                            </label>
+                            <input
+                                id="task-due-date"
+                                name="due_date"
+                                type="date"
+                                bind:value={modalDueDate}
+                                class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            />
+                            {#if modalErrors.due_date}
+                                <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{modalErrors.due_date}</p>
+                            {/if}
+                        </div>
+                    </div>
 
-                                <div>
-                                    <label
-                                        for="task-priority"
-                                        class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                                    >
-                                        Priority
-                                    </label>
-                                    <select
-                                        id="task-priority"
-                                        name="priority"
-                                        value={editingTask?.priority ?? 'medium'}
-                                        class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                                    >
-                                        <option value="low">Low</option>
-                                        <option value="medium">Medium</option>
-                                        <option value="high">High</option>
-                                    </select>
-                                    {#if errors.priority}
-                                        <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.priority}</p>
-                                    {/if}
-                                </div>
-
-                                <div>
-                                    <label
-                                        for="task-due-date"
-                                        class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                                    >
-                                        Due Date
-                                    </label>
-                                    <input
-                                        id="task-due-date"
-                                        name="due_date"
-                                        type="date"
-                                        value={editingTask?.due_date ?? ''}
-                                        class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                                    />
-                                    {#if errors.due_date}
-                                        <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.due_date}</p>
-                                    {/if}
-                                </div>
-                            </div>
-
-                            <div class="flex items-center justify-end gap-2 pt-3">
-                                <button
-                                    type="button"
-                                    onclick={closeModal}
-                                    class="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={processing}
-                                    class="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
-                                >
-                                    {processing ? 'Saving...' : editingTask ? 'Save changes' : 'Create task'}
-                                </button>
-                            </div>
-                        {/snippet}
-                    </Form>
-                {/key}
+                    <div class="flex items-center justify-end gap-2 pt-3">
+                        <button
+                            type="button"
+                            onclick={closeModal}
+                            class="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={modalSaving}
+                            class="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                        >
+                            {modalSaving ? 'Saving...' : editingTask ? 'Save changes' : 'Create task'}
+                        </button>
+                    </div>
+                </form>
             </div>
+        </div>
+    {/if}
+
+    {#if selectedTaskIds.length > 0}
+        <div
+            role="region"
+            aria-label="Bulk task actions"
+            class="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 bg-white/95 px-4 py-2.5 shadow-2xl backdrop-blur-md dark:border-zinc-700 dark:bg-zinc-900/95"
+        >
+            <span class="text-xs font-semibold text-zinc-800 dark:text-zinc-100">
+                {selectedTaskIds.length} selected
+            </span>
+            <span class="h-4 w-px bg-zinc-200 dark:bg-zinc-700"></span>
+            <select
+                aria-label="Bulk change status"
+                disabled={bulkBusy}
+                onchange={(e) => {
+                    const val = e.currentTarget.value;
+                    if (val) {
+                        runBulkAction('status', val);
+                        e.currentTarget.value = '';
+                    }
+                }}
+                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+            >
+                <option value="">Set status...</option>
+                <option value="todo">To Do</option>
+                <option value="in_progress">In Progress</option>
+                <option value="done">Done</option>
+            </select>
+            <select
+                aria-label="Bulk change priority"
+                disabled={bulkBusy}
+                onchange={(e) => {
+                    const val = e.currentTarget.value;
+                    if (val) {
+                        runBulkAction('priority', val);
+                        e.currentTarget.value = '';
+                    }
+                }}
+                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+            >
+                <option value="">Set priority...</option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+            </select>
+            <button
+                type="button"
+                disabled={bulkBusy}
+                onclick={() => runBulkAction('delete')}
+                class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+            >
+                Delete
+            </button>
+            <button
+                type="button"
+                onclick={() => (selectedTaskIds = [])}
+                class="rounded-lg px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+                Clear
+            </button>
         </div>
     {/if}
 

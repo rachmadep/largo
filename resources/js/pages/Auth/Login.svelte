@@ -45,6 +45,12 @@
                     <label for="password" class="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
                         Password
                     </label>
+                    <Link
+                        href="/forgot-password"
+                        class="text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
+                    >
+                        Forgot password?
+                    </Link>
                 </div>
                 <div class="relative">
                     <input

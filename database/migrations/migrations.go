@@ -17,4 +17,9 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000011_create_project_members_table", Run: createProjectMembersTable},
 	{Name: "0001_01_01_000012_add_assignee_id_to_tasks_table", Run: addAssigneeIDToTasksTable},
 	{Name: "0001_01_01_000013_create_activity_logs_table", Run: createActivityLogsTable},
+	{Name: "0001_01_01_000014_create_project_invitations_table", Run: createProjectInvitationsTable},
+	{Name: "0001_01_01_000015_create_api_tokens_table", Run: createAPITokensTable},
+	{Name: "0001_01_01_000016_create_labels_tables", Run: createLabelsTables},
+	{Name: "0001_01_01_000017_create_workflow_tables", Run: createWorkflowTables},
+	{Name: "0001_01_01_000018_create_workspace_exports_table", Run: createWorkspaceExportsTable},
 }

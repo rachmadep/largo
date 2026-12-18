@@ -19,6 +19,38 @@
     let selectedColor = $state<ProjectColor>('indigo');
     let deletingId = $state<number | null>(null);
     let membersProjectId = $state<number | null>(null);
+    let newLabelName = $state<Record<number, string>>({});
+    let newLabelColor = $state<Record<number, string>>({});
+    let addingLabelFor = $state<number | null>(null);
+
+    function createLabel(event: SubmitEvent, project: Project) {
+        event.preventDefault();
+        const name = (newLabelName[project.id] ?? '').trim();
+        if (!name) return;
+        addingLabelFor = project.id;
+        router.post(
+            `/projects/${project.id}/labels`,
+            {
+                name,
+                color: newLabelColor[project.id] || project.color || 'indigo',
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    newLabelName = { ...newLabelName, [project.id]: '' };
+                },
+                onFinish: () => {
+                    addingLabelFor = null;
+                },
+            },
+        );
+    }
+
+    function deleteLabel(project: Project, labelId: number) {
+        router.delete(`/projects/${project.id}/labels/${labelId}`, {
+            preserveScroll: true,
+        });
+    }
 
     const membersProject = $derived(
         membersProjectId ? (projects.find((p) => p.id === membersProjectId) ?? null) : null,
@@ -135,6 +167,64 @@
                                 <span>
                                     {collaboratorCount(project)} {collaboratorCount(project) === 1 ? 'member' : 'members'}
                                 </span>
+                                <span>·</span>
+                                <span>{(project.labels ?? []).length} labels</span>
+                            </div>
+
+                            <!-- Project Labels -->
+                            <div class="mt-3 space-y-2 border-t border-zinc-100 pt-3 dark:border-zinc-800/80">
+                                <div class="flex flex-wrap gap-1.5">
+                                    {#if (project.labels ?? []).length === 0}
+                                        <span class="text-[11px] text-zinc-400">No labels yet</span>
+                                    {:else}
+                                        {#each project.labels ?? [] as lbl (lbl.id)}
+                                            {@const lblStyle = getProjectColorStyle(lbl.color)}
+                                            <span class={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${lblStyle.badge}`}>
+                                                <span class={`h-1.5 w-1.5 rounded-full ${lblStyle.dot}`}></span>
+                                                <span>{lbl.name}</span>
+                                                {#if canEditProject(project)}
+                                                    <button
+                                                        type="button"
+                                                        aria-label={`Remove label ${lbl.name}`}
+                                                        onclick={() => deleteLabel(project, lbl.id)}
+                                                        class="ml-0.5 rounded-full px-0.5 opacity-70 hover:opacity-100"
+                                                    >
+                                                        ×
+                                                    </button>
+                                                {/if}
+                                            </span>
+                                        {/each}
+                                    {/if}
+                                </div>
+
+                                {#if canEditProject(project)}
+                                    <form onsubmit={(e) => createLabel(e, project)} class="flex items-center gap-1.5">
+                                        <input
+                                            type="text"
+                                            placeholder="Add label..."
+                                            value={newLabelName[project.id] ?? ''}
+                                            oninput={(e) => (newLabelName = { ...newLabelName, [project.id]: e.currentTarget.value })}
+                                            class="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                        />
+                                        <select
+                                            aria-label={`Label color for ${project.name}`}
+                                            value={newLabelColor[project.id] ?? project.color}
+                                            onchange={(e) => (newLabelColor = { ...newLabelColor, [project.id]: e.currentTarget.value })}
+                                            class="rounded-lg border border-zinc-200 bg-zinc-50 px-1.5 py-1 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                                        >
+                                            {#each colors as c (c)}
+                                                <option value={c}>{c}</option>
+                                            {/each}
+                                        </select>
+                                        <button
+                                            type="submit"
+                                            disabled={addingLabelFor === project.id}
+                                            class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                                        >
+                                            +
+                                        </button>
+                                    </form>
+                                {/if}
                             </div>
                         </div>
 

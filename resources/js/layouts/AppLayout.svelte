@@ -74,6 +74,7 @@
         { label: 'Dashboard', href: '/dashboard', active: page.url.startsWith('/dashboard') },
         { label: 'Projects', href: '/projects', active: page.url.startsWith('/projects') },
         { label: 'Insights', href: '/insights', active: page.url.startsWith('/insights') },
+        { label: 'Automations', href: '/automations', active: page.url.startsWith('/automations') },
         { label: 'Settings', href: '/settings', active: page.url.startsWith('/settings') },
     ]);
 
@@ -134,6 +135,11 @@
             if (key === 'i') {
                 event.preventDefault();
                 router.visit('/insights');
+                return;
+            }
+            if (key === 'a') {
+                event.preventDefault();
+                router.visit('/automations');
                 return;
             }
             if (key === 's') {
@@ -259,6 +265,10 @@
                     {:else if item.href === '/insights'}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path d="M15.5 2A1.5 1.5 0 0 0 14 3.5v13a1.5 1.5 0 0 0 3 0v-13A1.5 1.5 0 0 0 15.5 2ZM10 7a1.5 1.5 0 0 0-1.5 1.5v8a1.5 1.5 0 0 0 3 0v-8A1.5 1.5 0 0 0 10 7ZM4.5 11A1.5 1.5 0 0 0 3 12.5v4a1.5 1.5 0 0 0 3 0v-4A1.5 1.5 0 0 0 4.5 11Z" />
+                        </svg>
+                    {:else if item.href === '/automations'}
+                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M11.983 1.907a.75.75 0 0 0-1.292-.657l-8.5 9.5A.75.75 0 0 0 2.75 12h6.572l-1.305 6.093a.75.75 0 0 0 1.292.657l8.5-9.5A.75.75 0 0 0 17.25 8h-6.572l1.305-6.093Z" />
                         </svg>
                     {:else}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -460,6 +470,38 @@
         </header>
 
         <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+            {#if user && !user.email_verified_at}
+                <div class="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center dark:border-amber-900/50 dark:bg-amber-950/35 dark:text-amber-200">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-200/70 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                            !
+                        </span>
+                        <span>
+                            Verify <strong class="font-semibold">{user.email}</strong> to enable API access tokens and security notices.
+                        </span>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <Link
+                            href="/email/verify"
+                            class="rounded-lg px-2.5 py-1 font-medium text-amber-800 underline underline-offset-2 hover:text-amber-950 dark:text-amber-200 dark:hover:text-white"
+                        >
+                            Details
+                        </Link>
+                        <Form action="/email/verification-notification" method="post" options={{ preserveScroll: true }}>
+                            {#snippet children({ processing })}
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    class="rounded-lg bg-amber-700 px-3 py-1 font-medium text-white shadow-2xs transition hover:bg-amber-600 disabled:opacity-50"
+                                >
+                                    {processing ? 'Sending...' : 'Resend link'}
+                                </button>
+                            {/snippet}
+                        </Form>
+                    </div>
+                </div>
+            {/if}
+
             {@render children()}
         </main>
     </div>

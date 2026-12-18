@@ -20,7 +20,10 @@ type User struct {
 	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
-var _ auth.Authenticatable = User{}
+var (
+	_ auth.Authenticatable = User{}
+	_ auth.MustVerifyEmail = User{}
+)
 
 func (u User) AuthIdentifier() string {
 	return strconv.FormatInt(u.ID, 10)
@@ -36,6 +39,14 @@ func (u User) AuthRememberToken() string {
 	}
 
 	return *u.RememberToken
+}
+
+func (u User) HasVerifiedEmail() bool {
+	return u.EmailVerifiedAt != nil
+}
+
+func (u User) EmailForVerification() string {
+	return u.Email
 }
 
 func (u User) MailAddress() mail.Address {

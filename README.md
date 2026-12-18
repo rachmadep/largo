@@ -54,6 +54,20 @@
 - **Event-Driven Activity Log & Insights Page**:
   - Domain actions dispatch `events.ActivityRecorded`, handled by `listeners.RecordActivity` (`listeners/record_activity.go`) to persist audit events into `activity_logs`.
   - Dedicated **Insights** page (`/insights`) displaying live completion rate, 7-day workspace rhythm chart, project breakdown, assignee workload bars, overdue watchlist, and recent activity feed.
+- **Forgot/Reset Password, Email Verification & Pending Invite Links**:
+  - Signed **Email Verification** (`/email/verify`) and single-use **Password Reset** (`/forgot-password`, `/reset-password/{token}`) flows with per-route throttling.
+  - Unregistered collaborators invited via email receive a crypto-hashed **Project Invitation** link (`/invitations/{token}`) that grants membership on acceptance or auto-joins upon sign-up.
+- **Versioned REST API (`/api/v1`) & Personal Access Tokens**:
+  - Verified users can mint scoped Bearer tokens (`read`, `write`, `exports`) with optional expirations in **Settings**.
+  - Stateless `auth.Via(apitokens.User)` guard with token-bucket rate limiting (`120 req/min`) serving paginated CRUD endpoints for `/api/v1/projects`, `/api/v1/tasks`, `/api/v1/insights`, and `/api/v1/exports`, plus `/api/health` (DB + cache check).
+- **Project Labels, Calendar View & Bulk Task Actions**:
+  - Color-coded **Labels** (`labels` + `label_task` many-to-many) managed per project, selectable in Task modal/drawer, and filterable across Dashboard & API.
+  - **Calendar View** (`/dashboard?view=calendar`) plotting tasks by `due_date` with one-click date task creation, plus multi-select **Bulk Actions** (`POST /tasks/bulk`) inside database transactions.
+- **Durable Workflows (Workspace Exports & Sprint Rollover)**:
+  - Multi-step durable `go.laravel.com/workflow` execution (`workflows/workflows.go`) powering async **CSV/JSON Workspace Exports** (saved to private disk via `storage.Put`) and idempotent **Sprint Rollover** (`workflow.StartOnce`) on overdue tasks, monitored in **Automations** (`/automations`) with scheduled recovery (`workflow:recover`, `workflow:prune`).
+- **Event-Driven Caching, Observability & Security Hardening**:
+  - Cached **Insights** and version-scoped **Dashboard KPI** queries (`cache.Remember`), automatically invalidated via listeners (`listeners/invalidate_cache.go`) on task/project mutations.
+  - Global security headers middleware (`Referrer-Policy`, `Permissions-Policy`, `X-Permitted-Cross-Domain-Policies`, debug `Server-Timing`), slow-query warnings (`QueryListener` > 200ms), structured `slog` auth/workflow audit listeners, and multi-arch GHCR Release CD (`.github/workflows/release.yml`).
 
 ## Tech Stack
 
@@ -129,8 +143,11 @@
 | `commands/` | Console commands (`inspire`, `reminders:send`) and scheduled tasks (`commands/schedule.go`) |
 | `jobs/` | Queued background jobs (`SendTaskDueReminders`) registered in `jobs.All` |
 | `mails/` | Mailables (`TaskDueReminder`) rendered via `resources/views/mails/` |
-| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `insights`, `search`, `projects`, `projectmembers`, `tasks`, `subtasks`, `comments`, `attachments`, `notifications`, `notificationreads`, `reminderchecks`, `settings`) |
-| `models/` | Models (`User`, `Project`, `ProjectMember`, `Task`, `Subtask`, `Comment`, `Attachment`, `Notification`, `ActivityLog`) and `auth.Ability` policies |
+| `handlers/` | Resource-oriented handlers (`api`, `apitokens`, `attachments`, `automations`, `comments`, `dashboard`, `exports`, `insights`, `labels`, `notificationreads`, `notifications`, `passwords`, `projectinvitations`, `projectmembers`, `projects`, `registrations`, `reminderchecks`, `search`, `sessions`, `settings`, `subtasks`, `taskbatches`, `tasks`, `verification`, `welcome`) |
+| `models/` | Models (`User`, `Project`, `ProjectMember`, `ProjectInvitation`, `Label`, `Task`, `Subtask`, `Comment`, `Attachment`, `Notification`, `ActivityLog`, `APIToken`, `WorkspaceExport`) and `auth.Ability` policies |
+| `workflows/` | Durable multi-step workflows (`ExportWorkspace`, `SprintRollover`) registered in `workflows.All` |
+| `rules/` & `support/` | Reusable validation rules (`rules/workspace.go`) and security headers middleware (`support/security/headers.go`) |
+| `.github/workflows/` | GitHub Actions CI (`ci.yml`) and GHCR Release CD (`release.yml`) |
 | `database/` | Forward-only migrations, factories, and demo seeders |
 | `public/favicon.svg` | Largo SVG browser icon |
 | `public/images/` | Largo horizontal logo lockup (`largo-logo.svg`) and README hero banner (`largo-banner.svg`) |
