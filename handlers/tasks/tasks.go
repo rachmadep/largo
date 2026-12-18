@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -152,8 +153,17 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	taskAttachments, err := model.Query[models.Attachment]().WhereEq("task_id", task.ID).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	if err := model.Delete(r, &task); err != nil {
 		return web.Fail(err)
+	}
+
+	for _, att := range taskAttachments {
+		_ = storage.Delete(r, att.Path)
 	}
 
 	if err := event.Dispatch(broadcast.ToOthers(r), events.WorkspaceUpdated{

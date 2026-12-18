@@ -120,6 +120,15 @@ func Show(r *web.Request) *web.Response {
 
 	tasks, err := query.
 		With("project").
+		WithWhere("subtasks", func(q *model.Builder[models.Subtask]) *model.Builder[models.Subtask] {
+			return q.OrderBy("id")
+		}).
+		WithWhere("comments", func(q *model.Builder[models.Comment]) *model.Builder[models.Comment] {
+			return q.With("user").OrderByDesc("id")
+		}).
+		WithWhere("attachments", func(q *model.Builder[models.Attachment]) *model.Builder[models.Attachment] {
+			return q.OrderByDesc("id")
+		}).
 		OrderByDesc("created_at").
 		OrderByDesc("id").
 		Get(r)

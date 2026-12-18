@@ -10,4 +10,7 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000004_create_tasks_table", Run: createTasksTable},
 	{Name: "0001_01_01_000005_create_projects_table", Run: createProjectsTable},
 	{Name: "0001_01_01_000006_add_project_id_to_tasks_table", Run: addProjectIDToTasksTable},
+	{Name: "0001_01_01_000007_create_subtasks_table", Run: createSubtasksTable},
+	{Name: "0001_01_01_000008_create_comments_table", Run: createCommentsTable},
+	{Name: "0001_01_01_000009_create_attachments_table", Run: createAttachmentsTable},
 }

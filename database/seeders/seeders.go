@@ -166,5 +166,35 @@ func database(ctx context.Context) error {
 		}
 	}
 
+	subtasks := []models.Subtask{
+		{TaskID: samples[2].ID, Title: "Verify UpdateTask and DeleteTask ownership checks", Completed: true},
+		{TaskID: samples[2].ID, Title: "Add ViewTask ability for private attachment downloads", Completed: false},
+		{TaskID: samples[3].ID, Title: "Enable HTML5 drag-and-drop across columns", Completed: true},
+		{TaskID: samples[3].ID, Title: "Wire Task Detail Drawer with subtasks and attachments", Completed: false},
+	}
+	for i := range subtasks {
+		if err := model.Create(ctx, &subtasks[i]); err != nil {
+			return err
+		}
+	}
+
+	comments := []models.Comment{
+		{
+			TaskID: samples[2].ID,
+			UserID: demoUser.ID,
+			Body:   "All cross-tenant PATCH and DELETE requests are covered by feature tests and return 403.",
+		},
+		{
+			TaskID: samples[3].ID,
+			UserID: demoUser.ID,
+			Body:   "Reverb WebSocket sync is active on port 8085 for multi-tab updates.",
+		},
+	}
+	for i := range comments {
+		if err := model.Create(ctx, &comments[i]); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }

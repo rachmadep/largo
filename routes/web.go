@@ -8,11 +8,14 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/attachments"
+	"app/handlers/comments"
 	"app/handlers/dashboard"
 	"app/handlers/projects"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/settings"
+	"app/handlers/subtasks"
 	"app/handlers/tasks"
 	"app/handlers/welcome"
 )
@@ -40,6 +43,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/tasks", tasks.Store).Name("tasks.store")
 		route.Patch("/tasks/{task}", tasks.Update).Name("tasks.update")
 		route.Delete("/tasks/{task}", tasks.Destroy).Name("tasks.destroy")
+
+		route.Post("/tasks/{task}/subtasks", subtasks.Store).Name("tasks.subtasks.store")
+		route.Patch("/tasks/{task}/subtasks/{subtask}", subtasks.Update).Name("tasks.subtasks.update")
+		route.Delete("/tasks/{task}/subtasks/{subtask}", subtasks.Destroy).Name("tasks.subtasks.destroy")
+
+		route.Post("/tasks/{task}/comments", comments.Store).Name("tasks.comments.store")
+		route.Delete("/tasks/{task}/comments/{comment}", comments.Destroy).Name("tasks.comments.destroy")
+
+		route.Post("/tasks/{task}/attachments", attachments.Store).Name("tasks.attachments.store")
+		route.Get("/tasks/{task}/attachments/{attachment}", attachments.Show).Name("tasks.attachments.show")
+		route.Delete("/tasks/{task}/attachments/{attachment}", attachments.Destroy).Name("tasks.attachments.destroy")
 
 		route.Get("/settings", settings.Edit).Name("settings.edit")
 		route.Patch("/settings/profile", settings.UpdateProfile).Name("settings.profile.update")

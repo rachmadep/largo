@@ -34,8 +34,17 @@ type Task struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 
-	User    *User    `json:"user,omitzero" model:"belongs_to"`
-	Project *Project `json:"project,omitzero" model:"belongs_to"`
+	User        *User        `json:"user,omitzero" model:"belongs_to"`
+	Project     *Project     `json:"project,omitzero" model:"belongs_to"`
+	Subtasks    []Subtask    `json:"subtasks,omitzero" model:"has_many"`
+	Comments    []Comment    `json:"comments,omitzero" model:"has_many"`
+	Attachments []Attachment `json:"attachments,omitzero" model:"has_many"`
+}
+
+func ViewTask(task *Task) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(user.ID == task.UserID)
+	}
 }
 
 func UpdateTask(task *Task) auth.Ability[User] {

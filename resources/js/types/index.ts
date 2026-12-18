@@ -22,6 +22,36 @@ export interface Project {
     updated_at: string;
 }
 
+export interface Subtask {
+    id: number;
+    task_id: number;
+    title: string;
+    completed: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Comment {
+    id: number;
+    task_id: number;
+    user_id: number;
+    body: string;
+    created_at: string;
+    updated_at: string;
+    user?: User | null;
+}
+
+export interface Attachment {
+    id: number;
+    task_id: number;
+    user_id: number;
+    name: string;
+    mime_type: string;
+    size: number;
+    created_at: string;
+    updated_at: string;
+}
+
 export interface Task {
     id: number;
     user_id: number;
@@ -34,6 +64,9 @@ export interface Task {
     created_at: string;
     updated_at: string;
     project?: Project | null;
+    subtasks?: Subtask[];
+    comments?: Comment[];
+    attachments?: Attachment[];
 }
 
 export interface TaskStats {

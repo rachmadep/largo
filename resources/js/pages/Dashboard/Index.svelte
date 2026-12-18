@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Form, Link, router, usePage } from '@inertiajs/svelte';
+    import TaskDetailDrawer from '@/components/TaskDetailDrawer.svelte';
     import AppLayout from '@/layouts/AppLayout.svelte';
     import { getProjectColorStyle } from '@/lib/projectColors';
     import type { Project, SharedProps, Task, TaskFilters, TaskPriority, TaskStats, TaskStatus } from '@/types';
@@ -28,6 +29,7 @@
     let modalOpen = $state(false);
     let editingTask = $state<Task | null>(null);
     let modalDefaultStatus = $state<TaskStatus>('todo');
+    let selectedTaskId = $state<number | null>(null);
     let deletingId = $state<number | null>(null);
 
     $effect(() => {
@@ -42,6 +44,10 @@
             const pending = pendingStatuses[task.id];
             return pending ? { ...task, status: pending } : task;
         }),
+    );
+
+    const selectedTask = $derived(
+        selectedTaskId ? (displayedTasks.find((t) => t.id === selectedTaskId) ?? null) : null,
     );
 
     const displayedStats = $derived.by(() => {
@@ -279,6 +285,11 @@
         deletingId = task.id;
         router.delete(`/tasks/${task.id}`, {
             preserveScroll: true,
+            onSuccess: () => {
+                if (selectedTaskId === task.id) {
+                    selectedTaskId = null;
+                }
+            },
             onFinish: () => {
                 deletingId = null;
             },
@@ -622,20 +633,65 @@
                                         </span>
                                     </div>
 
-                                    <h3
-                                        class={`text-sm font-semibold tracking-tight ${
+                                    <button
+                                        type="button"
+                                        onclick={() => (selectedTaskId = task.id)}
+                                        class={`text-left text-sm font-semibold tracking-tight hover:underline ${
                                             task.status === 'done'
                                                 ? 'text-zinc-400 line-through dark:text-zinc-500'
                                                 : 'text-zinc-900 dark:text-zinc-100'
                                         }`}
                                     >
                                         {task.title}
-                                    </h3>
+                                    </button>
 
                                     {#if task.description}
                                         <p class="mt-1 line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
                                             {task.description}
                                         </p>
+                                    {/if}
+
+                                    {#if (task.subtasks?.length ?? 0) > 0 || (task.comments?.length ?? 0) > 0 || (task.attachments?.length ?? 0) > 0}
+                                        {@const subtasks = task.subtasks ?? []}
+                                        {@const doneSubtasks = subtasks.filter((s) => s.completed).length}
+                                        <div class="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                                            {#if subtasks.length > 0}
+                                                <span class="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-0.5 font-medium tabular-nums dark:bg-zinc-800">
+                                                    <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                                                        <path
+                                                            fill-rule="evenodd"
+                                                            d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
+                                                            clip-rule="evenodd"
+                                                        />
+                                                    </svg>
+                                                    {doneSubtasks}/{subtasks.length}
+                                                </span>
+                                            {/if}
+                                            {#if (task.comments?.length ?? 0) > 0}
+                                                <span class="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-0.5 font-medium tabular-nums dark:bg-zinc-800">
+                                                    <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                                                        <path
+                                                            fill-rule="evenodd"
+                                                            d="M10 2c-4.418 0-8 2.91-8 6.5 0 1.655.76 3.165 2.01 4.303-.18.926-.64 2.028-1.456 2.861a.75.75 0 0 0 .535 1.275c1.545 0 2.93-.523 3.913-1.116A9.38 9.38 0 0 0 10 15c4.418 0 8-2.91 8-6.5S14.418 2 10 2Z"
+                                                            clip-rule="evenodd"
+                                                        />
+                                                    </svg>
+                                                    {task.comments?.length}
+                                                </span>
+                                            {/if}
+                                            {#if (task.attachments?.length ?? 0) > 0}
+                                                <span class="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-0.5 font-medium tabular-nums dark:bg-zinc-800">
+                                                    <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                                                        <path
+                                                            fill-rule="evenodd"
+                                                            d="M15.621 4.379a3 3 0 0 0-4.242 0l-7 7a3 3 0 0 0 4.241 4.243h.001l.497-.5a.75.75 0 0 1 1.064 1.057l-.498.501-.002.002a4.5 4.5 0 0 1-6.364-6.364l7-7a4.5 4.5 0 0 1 6.368 6.36l-3.455 3.553A2.625 2.625 0 1 1 9.52 9.52l3.45-3.451a.75.75 0 1 1 1.061 1.06l-3.45 3.451a1.125 1.125 0 0 0 1.587 1.595l3.454-3.553a3 3 0 0 0 0-4.242Z"
+                                                            clip-rule="evenodd"
+                                                        />
+                                                    </svg>
+                                                    {task.attachments?.length}
+                                                </span>
+                                            {/if}
+                                        </div>
                                     {/if}
 
                                     <div class="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
@@ -659,6 +715,13 @@
                                         </div>
 
                                         <div class="flex items-center gap-1">
+                                            <button
+                                                type="button"
+                                                onclick={() => (selectedTaskId = task.id)}
+                                                class="rounded-md px-2 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                                            >
+                                                Details
+                                            </button>
                                             <button
                                                 type="button"
                                                 onclick={() => openEditModal(task)}
@@ -747,22 +810,48 @@
                                 {/if}
                             </div>
 
-                            <h2
-                                class={`text-base font-semibold tracking-tight ${
+                            <button
+                                type="button"
+                                onclick={() => (selectedTaskId = task.id)}
+                                class={`text-left text-base font-semibold tracking-tight hover:underline ${
                                     task.status === 'done'
                                         ? 'text-zinc-400 line-through dark:text-zinc-500'
                                         : 'text-zinc-900 dark:text-zinc-100'
                                 }`}
                             >
                                 {task.title}
-                            </h2>
+                            </button>
 
                             {#if task.description}
                                 <p class="line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{task.description}</p>
                             {/if}
+
+                            {#if (task.subtasks?.length ?? 0) > 0 || (task.comments?.length ?? 0) > 0 || (task.attachments?.length ?? 0) > 0}
+                                {@const subtasks = task.subtasks ?? []}
+                                {@const doneSubtasks = subtasks.filter((s) => s.completed).length}
+                                <div class="flex flex-wrap items-center gap-2 pt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                                    {#if subtasks.length > 0}
+                                        <span>✓ {doneSubtasks}/{subtasks.length} subtasks</span>
+                                    {/if}
+                                    {#if (task.comments?.length ?? 0) > 0}
+                                        <span>· {task.comments?.length} comments</span>
+                                    {/if}
+                                    {#if (task.attachments?.length ?? 0) > 0}
+                                        <span>· {task.attachments?.length} files</span>
+                                    {/if}
+                                </div>
+                            {/if}
                         </div>
 
                         <div class="flex shrink-0 flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                onclick={() => (selectedTaskId = task.id)}
+                                class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            >
+                                Details
+                            </button>
+
                             <select
                                 aria-label={`Change status for ${task.title}`}
                                 value={task.status}
@@ -976,5 +1065,15 @@
                 {/key}
             </div>
         </div>
+    {/if}
+
+    {#if selectedTask}
+        <TaskDetailDrawer
+            task={selectedTask}
+            onClose={() => (selectedTaskId = null)}
+            onEdit={(task) => openEditModal(task)}
+            onDelete={(task) => handleDelete(task)}
+            onStatusChange={(task, nextStatus) => moveTaskToStatus(task, nextStatus)}
+        />
     {/if}
 </AppLayout>

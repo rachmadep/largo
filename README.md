@@ -24,6 +24,9 @@ A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](http
   - Live syncing across browser tabs via Laravel Go's built-in **Reverb** WebSocket server (`reverb:start` on port `8085`), **Inertia v3 Live Props** (`inertia.Live`), and **`@laravel/echo-svelte`**.
   - Private per-user channel authorization (`private-workspace.{user}`) in `routes/channels.go`, excluding the originating tab via `broadcast.ToOthers(r)` + `X-Socket-ID`.
   - Live WebSocket connection status indicator (`Live` / `Connecting` / `Offline`) in the workspace header.
+- **Task Detail Drawer (Subtasks, Comments & File Attachments)**:
+  - Slide-over drawer for each task with checklist **subtasks** (progress bar, instant completion toggle, add/delete), **comments** (with author & timestamp), and private **file attachments**.
+  - Nested sub-resource route binding (`model.Related(...).FromRoute`), private disk uploads (`*web.Upload`, max 10 MB), authorized downloads (`web.DiskDownload`), and automatic file cleanup (`storage.Delete`) on attachment/task deletion.
 
 ## Tech Stack
 
@@ -94,8 +97,8 @@ A full-stack **Task & Workspace Dashboard** built with [**Laravel for Go**](http
 | `routes/web.go` | Public, guest (`RedirectIfAuthenticated`), and authenticated (`Authenticate`) web routes |
 | `routes/channels.go` | Private WebSocket channel authorization callbacks (`workspace.{user}`) |
 | `events/` | Broadcastable domain events (`WorkspaceUpdated`) |
-| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `projects`, `tasks`, `settings`) |
-| `models/` | Models (`User`, `Project`, `Task`) and `auth.Ability` authorization policies |
+| `handlers/` | Resource-oriented handlers (`welcome`, `sessions`, `registrations`, `dashboard`, `projects`, `tasks`, `subtasks`, `comments`, `attachments`, `settings`) |
+| `models/` | Models (`User`, `Project`, `Task`, `Subtask`, `Comment`, `Attachment`) and `auth.Ability` policies |
 | `database/` | Forward-only migrations, factories, and demo seeders |
 | `resources/js/` | Svelte 5 entry (`app.ts`), layouts (`AppLayout.svelte`, `AuthLayout.svelte`), and Inertia pages |
 | `resources/views/app.html` | Root HTML template loading Vite assets |
