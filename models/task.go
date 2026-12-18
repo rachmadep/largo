@@ -25,6 +25,7 @@ type Task struct {
 
 	ID          int64     `json:"id"`
 	UserID      int64     `json:"user_id"`
+	ProjectID   *int64    `json:"project_id"`
 	Title       string    `json:"title"`
 	Description *string   `json:"description"`
 	Status      string    `json:"status" db:",default"`
@@ -33,7 +34,8 @@ type Task struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 
-	User *User `json:"user,omitzero" model:"belongs_to"`
+	User    *User    `json:"user,omitzero" model:"belongs_to"`
+	Project *Project `json:"project,omitzero" model:"belongs_to"`
 }
 
 func UpdateTask(task *Task) auth.Ability[User] {

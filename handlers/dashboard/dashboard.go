@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"slices"
+	"strconv"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -11,9 +12,11 @@ import (
 )
 
 type Filter struct {
-	Search   string `json:"search"`
-	Status   string `json:"status"`
-	Priority string `json:"priority"`
+	Search    string `json:"search"`
+	Status    string `json:"status"`
+	Priority  string `json:"priority"`
+	ProjectID string `json:"project_id"`
+	View      string `json:"view"`
 }
 
 type Stats struct {
@@ -40,11 +43,40 @@ func Show(r *web.Request) *web.Response {
 		filters.Priority = ""
 	}
 
+	if filters.View != "board" && filters.View != "list" {
+		filters.View = ""
+	}
+
+	var parsedProjectID int64
+	if filters.ProjectID != "" && filters.ProjectID != "none" {
+		id, parseErr := strconv.ParseInt(filters.ProjectID, 10, 64)
+		if parseErr != nil || id <= 0 {
+			filters.ProjectID = ""
+		} else {
+			parsedProjectID = id
+		}
+	}
+
 	user := models.CurrentUser(r)
 
-	allTasks, err := model.Query[models.Task]().
+	projects, err := model.Query[models.Project]().
 		WhereEq("user_id", user.ID).
+		WithCount("tasks").
+		OrderBy("name").
+		OrderBy("id").
 		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	statsQuery := model.Query[models.Task]().WhereEq("user_id", user.ID)
+	if filters.ProjectID == "none" {
+		statsQuery = statsQuery.WhereNull("project_id")
+	} else if parsedProjectID > 0 {
+		statsQuery = statsQuery.WhereEq("project_id", parsedProjectID)
+	}
+
+	allTasks, err := statsQuery.Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -69,6 +101,12 @@ func Show(r *web.Request) *web.Response {
 		WhereEqIf(filters.Status != "", "status", filters.Status).
 		WhereEqIf(filters.Priority != "", "priority", filters.Priority)
 
+	if filters.ProjectID == "none" {
+		query = query.WhereNull("project_id")
+	} else if parsedProjectID > 0 {
+		query = query.WhereEq("project_id", parsedProjectID)
+	}
+
 	if filters.Search != "" {
 		query = query.WhereGroup(func(q *model.Builder[models.Task]) *model.Builder[models.Task] {
 			return q.WhereContains("title", filters.Search).
@@ -79,6 +117,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	tasks, err := query.
+		With("project").
 		OrderByDesc("created_at").
 		OrderByDesc("id").
 		Get(r)
@@ -87,8 +126,10 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Dashboard/Index", inertia.Props{
-		"tasks":   tasks,
-		"stats":   stats,
-		"filters": filters,
+		"tasks":    tasks,
+		"stats":    stats,
+		"filters":  filters,
+		"projects": projects,
+		"colors":   models.ProjectColors,
 	})
 }

@@ -13,15 +13,19 @@ import (
 )
 
 type StoreTask struct {
+	ProjectID   *int64  `json:"project_id"`
 	Title       string  `json:"title"`
 	Description *string `json:"description"`
 	Status      string  `json:"status"`
 	Priority    string  `json:"priority"`
 	DueDate     *string `json:"due_date"`
+
+	userID int64
 }
 
 func (f *StoreTask) Rules() validation.Rules {
 	return validation.For(f,
+		rule.Field(&f.ProjectID, model.Exists[models.Project]().Where("user_id", f.userID)),
 		rule.Field(&f.Title, rule.Required, rule.Max(200)),
 		rule.Field(&f.Description, rule.Max(2000)),
 		rule.Field(&f.Status, rule.In(models.TaskStatusTodo, models.TaskStatusInProgress, models.TaskStatusDone)),
@@ -31,15 +35,19 @@ func (f *StoreTask) Rules() validation.Rules {
 }
 
 type UpdateTask struct {
+	ProjectID   validation.Sometimes[*int64]  `json:"project_id"`
 	Title       validation.Sometimes[string]  `json:"title"`
 	Description validation.Sometimes[*string] `json:"description"`
 	Status      validation.Sometimes[string]  `json:"status"`
 	Priority    validation.Sometimes[string]  `json:"priority"`
 	DueDate     validation.Sometimes[*string] `json:"due_date"`
+
+	userID int64
 }
 
 func (f *UpdateTask) Rules() validation.Rules {
 	return validation.For(f,
+		rule.Field(&f.ProjectID, model.Exists[models.Project]().Where("user_id", f.userID)),
 		rule.Field(&f.Title, rule.Required, rule.Max(200)),
 		rule.Field(&f.Description, rule.Max(2000)),
 		rule.Field(&f.Status, rule.Required, rule.In(models.TaskStatusTodo, models.TaskStatusInProgress, models.TaskStatusDone)),
@@ -49,8 +57,10 @@ func (f *UpdateTask) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	form, err := r.Validate[StoreTask]()
-	if err != nil {
+	user := models.CurrentUser(r)
+
+	form := StoreTask{userID: user.ID}
+	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
 	}
 
@@ -65,7 +75,8 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	task := models.Task{
-		UserID:      models.CurrentUser(r).ID,
+		UserID:      user.ID,
+		ProjectID:   form.ProjectID,
 		Title:       form.Title,
 		Description: form.Description,
 		Status:      status,
@@ -91,12 +102,13 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	form, err := r.Validate[UpdateTask]()
-	if err != nil {
+	form := UpdateTask{userID: models.CurrentUser(r).ID}
+	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
 	}
 
 	if err := model.Update(r, &task, db.Values{
+		"project_id":  form.ProjectID,
 		"title":       form.Title,
 		"description": form.Description,
 		"status":      form.Status,

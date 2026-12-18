@@ -1,0 +1,143 @@
+package projects
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+type StoreProject struct {
+	Name        string  `json:"name"`
+	Description *string `json:"description"`
+	Color       string  `json:"color"`
+
+	userID int64
+}
+
+func (f *StoreProject) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Bail, rule.Required, rule.Max(100), model.Unique[models.Project]().Where("user_id", f.userID)),
+		rule.Field(&f.Description, rule.Max(500)),
+		rule.Field(&f.Color, rule.In(models.ProjectColors...)),
+	)
+}
+
+type UpdateProject struct {
+	Name        validation.Sometimes[string]  `json:"name"`
+	Description validation.Sometimes[*string] `json:"description"`
+	Color       validation.Sometimes[string]  `json:"color"`
+
+	userID  int64
+	project *models.Project
+}
+
+func (f *UpdateProject) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Bail, rule.Required, rule.Max(100), model.Unique[models.Project]().Where("user_id", f.userID).Ignore(f.project)),
+		rule.Field(&f.Description, rule.Max(500)),
+		rule.Field(&f.Color, rule.Required, rule.In(models.ProjectColors...)),
+	)
+}
+
+func Index(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+
+	items, err := model.Query[models.Project]().
+		WhereEq("user_id", user.ID).
+		WithCount("tasks").
+		OrderBy("name").
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Projects/Index", inertia.Props{
+		"projects": items,
+		"colors":   models.ProjectColors,
+	})
+}
+
+func Store(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+
+	form := StoreProject{userID: user.ID}
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+
+	color := form.Color
+	if color == "" {
+		color = "indigo"
+	}
+
+	project := models.Project{
+		UserID:      user.ID,
+		Name:        form.Name,
+		Description: form.Description,
+		Color:       color,
+	}
+	if err := model.Create(r, &project); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Project created.")
+
+	return web.RedirectRoute("projects.index")
+}
+
+func Update(r *web.Request) *web.Response {
+	project, err := model.FromRoute[models.Project](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.UpdateProject(&project)); err != nil {
+		return web.Fail(err)
+	}
+
+	form := UpdateProject{
+		userID:  models.CurrentUser(r).ID,
+		project: &project,
+	}
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := model.Update(r, &project, db.Values{
+		"name":        form.Name,
+		"description": form.Description,
+		"color":       form.Color,
+	}); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Project updated.")
+
+	return web.Back()
+}
+
+func Destroy(r *web.Request) *web.Response {
+	project, err := model.FromRoute[models.Project](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.DeleteProject(&project)); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := model.Delete(r, &project); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Project deleted.")
+
+	return web.Back()
+}

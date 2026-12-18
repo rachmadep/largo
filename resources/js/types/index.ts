@@ -1,5 +1,6 @@
 export type TaskStatus = 'todo' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high';
+export type ProjectColor = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'violet' | 'zinc';
 
 export interface User {
     id: number;
@@ -10,9 +11,21 @@ export interface User {
     updated_at: string;
 }
 
+export interface Project {
+    id: number;
+    user_id: number;
+    name: string;
+    description: string | null;
+    color: ProjectColor;
+    tasks_count?: number;
+    created_at: string;
+    updated_at: string;
+}
+
 export interface Task {
     id: number;
     user_id: number;
+    project_id: number | null;
     title: string;
     description: string | null;
     status: TaskStatus;
@@ -20,6 +33,7 @@ export interface Task {
     due_date: string | null;
     created_at: string;
     updated_at: string;
+    project?: Project | null;
 }
 
 export interface TaskStats {
@@ -34,6 +48,8 @@ export interface TaskFilters {
     search: string;
     status: string;
     priority: string;
+    project_id: string;
+    view: string;
 }
 
 export type SharedProps = {

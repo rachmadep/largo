@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/dashboard"
+	"app/handlers/projects"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/settings"
@@ -30,6 +31,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
 
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+
+		route.Get("/projects", projects.Index).Name("projects.index")
+		route.Post("/projects", projects.Store).Name("projects.store")
+		route.Patch("/projects/{project}", projects.Update).Name("projects.update")
+		route.Delete("/projects/{project}", projects.Destroy).Name("projects.destroy")
 
 		route.Post("/tasks", tasks.Store).Name("tasks.store")
 		route.Patch("/tasks/{task}", tasks.Update).Name("tasks.update")

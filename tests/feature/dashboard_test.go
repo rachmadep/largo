@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"testing"
 
@@ -141,4 +142,66 @@ func TestUsersCannotModifyOrDeleteAnotherUsersTask(t *testing.T) {
 		"title":  "Owner task",
 		"status": models.TaskStatusTodo,
 	})
+}
+
+func TestDashboardFiltersTasksByProjectAndEagerLoadsProject(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	project := client.Create(factories.Project.For(user), func(p *models.Project) {
+		p.Name = "Kanban Feature"
+		p.Color = "indigo"
+	})
+
+	client.Create(factories.Task.For(user).For(project), func(tk *models.Task) {
+		tk.Title = "Build board UI"
+		tk.Status = models.TaskStatusInProgress
+	})
+	client.Create(factories.Task.For(user), func(tk *models.Task) {
+		tk.Title = "Uncategorized note"
+		tk.Status = models.TaskStatusTodo
+	})
+
+	client.ActingAs(&user).
+		Get(fmt.Sprintf("/dashboard?project_id=%d", project.ID)).
+		AssertOK().
+		AssertInertia("Dashboard/Index").
+		AssertPropCount("tasks", 1).
+		AssertProp("tasks.0.title", "Build board UI").
+		AssertProp("tasks.0.project.name", "Kanban Feature").
+		AssertProp("stats.total", 1)
+
+	client.ActingAs(&user).
+		Get("/dashboard?project_id=none").
+		AssertOK().
+		AssertInertia("Dashboard/Index").
+		AssertPropCount("tasks", 1).
+		AssertProp("tasks.0.title", "Uncategorized note").
+		AssertProp("stats.total", 1)
+}
+
+func TestTasksRejectAnotherUsersProjectID(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	other := client.Create(factories.User)
+
+	otherProject := client.Create(factories.Project.For(other), func(p *models.Project) {
+		p.Name = "Other Users Project"
+	})
+	task := client.Create(factories.Task.For(user), func(tk *models.Task) {
+		tk.Title = "My task"
+	})
+
+	client.ActingAs(&user).
+		From("/dashboard").
+		Post("/tasks", url.Values{
+			"title":      {"Cross tenant task"},
+			"project_id": {fmt.Sprintf("%d", otherProject.ID)},
+		}).
+		AssertRedirectBackWithErrors("project_id")
+
+	client.ActingAs(&user).
+		PatchJSON(client.Route("tasks.update", &task), map[string]any{
+			"project_id": otherProject.ID,
+		}).
+		AssertUnprocessable()
 }

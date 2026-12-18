@@ -1,31 +1,81 @@
 <script lang="ts">
-    import { Form, router, usePage } from '@inertiajs/svelte';
+    import { Form, Link, router, usePage } from '@inertiajs/svelte';
     import AppLayout from '@/layouts/AppLayout.svelte';
-    import type { SharedProps, Task, TaskFilters, TaskPriority, TaskStats, TaskStatus } from '@/types';
+    import { getProjectColorStyle } from '@/lib/projectColors';
+    import type { Project, SharedProps, Task, TaskFilters, TaskPriority, TaskStats, TaskStatus } from '@/types';
 
     interface Props {
         tasks: Task[];
         stats: TaskStats;
         filters: TaskFilters;
+        projects: Project[];
     }
 
-    let { tasks, stats, filters }: Props = $props();
+    let { tasks, stats, filters, projects }: Props = $props();
     const page = usePage<SharedProps>();
     const user = $derived(page.props.auth?.user ?? null);
 
     let search = $state('');
     let statusFilter = $state('');
     let priorityFilter = $state('');
+    let projectFilter = $state('');
+
+    let pendingStatuses = $state<Record<number, TaskStatus>>({});
+    let activeDragTaskId: number | null = null;
+    let draggedTaskId = $state<number | null>(null);
+    let dragOverStatus = $state<TaskStatus | null>(null);
 
     let modalOpen = $state(false);
     let editingTask = $state<Task | null>(null);
+    let modalDefaultStatus = $state<TaskStatus>('todo');
     let deletingId = $state<number | null>(null);
 
     $effect(() => {
         search = filters.search ?? '';
         statusFilter = filters.status ?? '';
         priorityFilter = filters.priority ?? '';
+        projectFilter = filters.project_id ?? '';
     });
+
+    const displayedTasks = $derived(
+        tasks.map((task) => {
+            const pending = pendingStatuses[task.id];
+            return pending ? { ...task, status: pending } : task;
+        }),
+    );
+
+    const displayedStats = $derived.by(() => {
+        const next: TaskStats = { ...stats };
+        for (const task of tasks) {
+            const pending = pendingStatuses[task.id];
+            if (!pending || pending === task.status) continue;
+
+            if (task.status === 'todo') next.todo = Math.max(0, next.todo - 1);
+            if (task.status === 'in_progress') next.in_progress = Math.max(0, next.in_progress - 1);
+            if (task.status === 'done') next.done = Math.max(0, next.done - 1);
+
+            if (pending === 'todo') next.todo += 1;
+            if (pending === 'in_progress') next.in_progress += 1;
+            if (pending === 'done') next.done += 1;
+
+            if (task.priority === 'high') {
+                if (task.status !== 'done' && pending === 'done') {
+                    next.high_priority = Math.max(0, next.high_priority - 1);
+                } else if (task.status === 'done' && pending !== 'done') {
+                    next.high_priority += 1;
+                }
+            }
+        }
+        return next;
+    });
+
+    const viewMode = $derived<'board' | 'list'>(filters.view === 'list' ? 'list' : 'board');
+
+    const KANBAN_COLUMNS: { status: TaskStatus; label: string; dotClass: string }[] = [
+        { status: 'todo', label: 'To Do', dotClass: 'bg-zinc-400' },
+        { status: 'in_progress', label: 'In Progress', dotClass: 'bg-blue-500' },
+        { status: 'done', label: 'Done', dotClass: 'bg-emerald-500' },
+    ];
 
     const STATUS_LABELS: Record<TaskStatus, string> = {
         todo: 'To Do',
@@ -53,18 +103,50 @@
         high: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300',
     };
 
-    const completionRate = $derived(stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0);
-    const hasActiveFilters = $derived(Boolean(filters.search || filters.status || filters.priority));
+    const completionRate = $derived(
+        displayedStats.total > 0 ? Math.round((displayedStats.done / displayedStats.total) * 100) : 0,
+    );
+    const hasActiveFilters = $derived(Boolean(filters.search || filters.status || filters.priority || filters.project_id));
 
-    function applyFilters(next: { search?: string; status?: string; priority?: string } = {}) {
+    const activeProject = $derived(
+        filters.project_id && filters.project_id !== 'none'
+            ? projects.find((p) => String(p.id) === filters.project_id) ?? null
+            : null,
+    );
+
+    const modalDefaultProjectId = $derived(
+        editingTask
+            ? editingTask.project_id
+                ? String(editingTask.project_id)
+                : ''
+            : filters.project_id && filters.project_id !== 'none'
+              ? filters.project_id
+              : '',
+    );
+
+    function tasksForColumn(status: TaskStatus): Task[] {
+        return displayedTasks.filter((task) => task.status === status);
+    }
+
+    function applyFilters(next: {
+        search?: string;
+        status?: string;
+        priority?: string;
+        project_id?: string;
+        view?: string;
+    } = {}) {
         const params: Record<string, string> = {};
         const q = (next.search ?? search).trim();
         const st = next.status ?? statusFilter;
         const pr = next.priority ?? priorityFilter;
+        const pj = next.project_id ?? projectFilter;
+        const vw = next.view ?? viewMode;
 
         if (q) params.search = q;
         if (st) params.status = st;
         if (pr) params.priority = pr;
+        if (pj) params.project_id = pj;
+        if (vw === 'list') params.view = 'list';
 
         router.get('/dashboard', params, {
             preserveState: true,
@@ -77,16 +159,20 @@
         search = '';
         statusFilter = '';
         priorityFilter = '';
-        router.get('/dashboard', {}, { preserveState: true, preserveScroll: true, replace: true });
+        projectFilter = '';
+        const params: Record<string, string> = viewMode === 'list' ? { view: 'list' } : {};
+        router.get('/dashboard', params, { preserveState: true, preserveScroll: true, replace: true });
     }
 
-    function openCreateModal() {
+    function openCreateModal(defaultStatus: TaskStatus = 'todo') {
         editingTask = null;
+        modalDefaultStatus = defaultStatus;
         modalOpen = true;
     }
 
     function openEditModal(task: Task) {
         editingTask = task;
+        modalDefaultStatus = task.status;
         modalOpen = true;
     }
 
@@ -95,8 +181,95 @@
         editingTask = null;
     }
 
-    function handleQuickStatusChange(task: Task, nextStatus: TaskStatus) {
-        router.patch(`/tasks/${task.id}`, { status: nextStatus }, { preserveScroll: true });
+    function moveTaskToStatus(task: Task, nextStatus: TaskStatus) {
+        if (task.status === nextStatus) {
+            return;
+        }
+        pendingStatuses = { ...pendingStatuses, [task.id]: nextStatus };
+        router.patch(
+            `/tasks/${task.id}`,
+            { status: nextStatus },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                async: true,
+                onFinish: () => {
+                    if (pendingStatuses[task.id] === nextStatus) {
+                        const rest = { ...pendingStatuses };
+                        delete rest[task.id];
+                        pendingStatuses = rest;
+                    }
+                },
+            },
+        );
+    }
+
+    function handleDragStart(e: DragEvent, task: Task) {
+        if (e.target instanceof HTMLElement && e.target.closest('button, select, option, input, textarea, a')) {
+            e.preventDefault();
+            return;
+        }
+        activeDragTaskId = task.id;
+        if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('application/x-task-id', String(task.id));
+            e.dataTransfer.setData('text/plain', String(task.id));
+        }
+        requestAnimationFrame(() => {
+            if (activeDragTaskId === task.id) {
+                draggedTaskId = task.id;
+            }
+        });
+    }
+
+    function handleDragEnd() {
+        activeDragTaskId = null;
+        draggedTaskId = null;
+        dragOverStatus = null;
+    }
+
+    function handleColumnDragEnter(e: DragEvent, status: TaskStatus) {
+        e.preventDefault();
+        dragOverStatus = status;
+    }
+
+    function handleColumnDragOver(e: DragEvent, status: TaskStatus) {
+        e.preventDefault();
+        if (e.dataTransfer) {
+            e.dataTransfer.dropEffect = 'move';
+        }
+        if (dragOverStatus !== status) {
+            dragOverStatus = status;
+        }
+    }
+
+    function handleColumnDragLeave(e: DragEvent, status: TaskStatus) {
+        const related = e.relatedTarget as Node | null;
+        if (related && e.currentTarget instanceof Node && e.currentTarget.contains(related)) {
+            return;
+        }
+        if (dragOverStatus === status) {
+            dragOverStatus = null;
+        }
+    }
+
+    function handleColumnDrop(e: DragEvent, targetStatus: TaskStatus) {
+        e.preventDefault();
+        const rawId = e.dataTransfer?.getData('application/x-task-id') || e.dataTransfer?.getData('text/plain');
+        const parsed = rawId ? Number.parseInt(rawId, 10) : Number.NaN;
+        const id = Number.isFinite(parsed) && parsed > 0 ? parsed : (activeDragTaskId ?? draggedTaskId);
+        activeDragTaskId = null;
+        dragOverStatus = null;
+        draggedTaskId = null;
+
+        if (!id) {
+            return;
+        }
+        const task = displayedTasks.find((item) => item.id === id);
+        if (!task) {
+            return;
+        }
+        moveTaskToStatus(task, targetStatus);
     }
 
     function handleDelete(task: Task) {
@@ -113,11 +286,42 @@
     }
 </script>
 
-<AppLayout title="Dashboard" description={user ? `Welcome back, ${user.name}` : undefined}>
+<AppLayout
+    title={activeProject ? activeProject.name : filters.project_id === 'none' ? 'Uncategorized Tasks' : 'Dashboard'}
+    description={activeProject?.description ?? (user ? `Welcome back, ${user.name}` : undefined)}
+>
     {#snippet actions()}
+        <div class="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-700 dark:bg-zinc-900">
+            <button
+                type="button"
+                onclick={() => {
+                    statusFilter = '';
+                    applyFilters({ view: 'board', status: '' });
+                }}
+                class={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                    viewMode === 'board'
+                        ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100'
+                        : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                }`}
+            >
+                Board
+            </button>
+            <button
+                type="button"
+                onclick={() => applyFilters({ view: 'list' })}
+                class={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                    viewMode === 'list'
+                        ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100'
+                        : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                }`}
+            >
+                List
+            </button>
+        </div>
+
         <button
             type="button"
-            onclick={openCreateModal}
+            onclick={() => openCreateModal('todo')}
             class="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
         >
             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
@@ -132,15 +336,15 @@
         <div class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#141413]">
             <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">Total Tasks</p>
             <p class="mt-2 text-3xl font-semibold tracking-tight text-zinc-900 tabular-nums dark:text-zinc-100">
-                {stats.total}
+                {displayedStats.total}
             </p>
-            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{stats.todo} waiting in To Do</p>
+            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{displayedStats.todo} waiting in To Do</p>
         </div>
 
         <div class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#141413]">
             <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">In Progress</p>
             <p class="mt-2 text-3xl font-semibold tracking-tight text-blue-600 tabular-nums dark:text-blue-400">
-                {stats.in_progress}
+                {displayedStats.in_progress}
             </p>
             <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Currently active</p>
         </div>
@@ -148,7 +352,7 @@
         <div class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#141413]">
             <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">Completed</p>
             <p class="mt-2 text-3xl font-semibold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
-                {stats.done}
+                {displayedStats.done}
             </p>
             <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{completionRate}% completion rate</p>
         </div>
@@ -156,7 +360,7 @@
         <div class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#141413]">
             <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">High Priority Open</p>
             <p class="mt-2 text-3xl font-semibold tracking-tight text-rose-600 tabular-nums dark:text-rose-400">
-                {stats.high_priority}
+                {displayedStats.high_priority}
             </p>
             <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Urgent unfinished tasks</p>
         </div>
@@ -165,9 +369,11 @@
     <!-- Progress Bar -->
     <section class="mt-5 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#141413]">
         <div class="mb-2 flex items-center justify-between text-sm">
-            <span class="font-medium text-zinc-700 dark:text-zinc-300">Workspace Progress</span>
+            <span class="font-medium text-zinc-700 dark:text-zinc-300">
+                {activeProject ? `${activeProject.name} Progress` : 'Workspace Progress'}
+            </span>
             <span class="font-semibold text-zinc-900 tabular-nums dark:text-zinc-100">
-                {stats.done} / {stats.total} done ({completionRate}%)
+                {displayedStats.done} / {displayedStats.total} done ({completionRate}%)
             </span>
         </div>
         <div class="h-2.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
@@ -178,8 +384,74 @@
         </div>
     </section>
 
+    <!-- Project Filter Pills -->
+    <section class="mt-5 flex flex-wrap items-center gap-2">
+        <button
+            type="button"
+            onclick={() => {
+                projectFilter = '';
+                applyFilters({ project_id: '' });
+            }}
+            class={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                projectFilter === ''
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#141413] dark:text-zinc-300 dark:hover:bg-zinc-800'
+            }`}
+        >
+            <span>All Projects</span>
+        </button>
+
+        {#each projects as project (project.id)}
+            {@const style = getProjectColorStyle(project.color)}
+            {@const isSelected = projectFilter === String(project.id)}
+            <button
+                type="button"
+                onclick={() => {
+                    const nextId = String(project.id);
+                    projectFilter = nextId;
+                    applyFilters({ project_id: nextId });
+                }}
+                class={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                    isSelected
+                        ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#141413] dark:text-zinc-300 dark:hover:bg-zinc-800'
+                }`}
+            >
+                <span class={`h-2 w-2 rounded-full ${style.dot}`}></span>
+                <span>{project.name}</span>
+                {#if project.tasks_count !== undefined}
+                    <span class={isSelected ? 'text-white/75 dark:text-zinc-600' : 'text-zinc-400 dark:text-zinc-500'}>
+                        {project.tasks_count}
+                    </span>
+                {/if}
+            </button>
+        {/each}
+
+        <button
+            type="button"
+            onclick={() => {
+                projectFilter = 'none';
+                applyFilters({ project_id: 'none' });
+            }}
+            class={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                projectFilter === 'none'
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#141413] dark:text-zinc-300 dark:hover:bg-zinc-800'
+            }`}
+        >
+            <span>Uncategorized</span>
+        </button>
+
+        <Link
+            href="/projects"
+            class="inline-flex items-center gap-1 rounded-full border border-dashed border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-zinc-100"
+        >
+            <span>+ Manage Projects</span>
+        </Link>
+    </section>
+
     <!-- Filter Toolbar -->
-    <section class="mt-6 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#141413]">
+    <section class="mt-4 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#141413]">
         <form
             onsubmit={(e) => {
                 e.preventDefault();
@@ -208,17 +480,19 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <select
-                    aria-label="Filter by status"
-                    bind:value={statusFilter}
-                    onchange={(e) => applyFilters({ status: e.currentTarget.value })}
-                    class="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                >
-                    <option value="">All Statuses</option>
-                    <option value="todo">To Do</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="done">Done</option>
-                </select>
+                {#if viewMode === 'list'}
+                    <select
+                        aria-label="Filter by status"
+                        bind:value={statusFilter}
+                        onchange={(e) => applyFilters({ status: e.currentTarget.value })}
+                        class="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                    >
+                        <option value="">All Statuses</option>
+                        <option value="todo">To Do</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="done">Done</option>
+                    </select>
+                {/if}
 
                 <select
                     aria-label="Filter by priority"
@@ -252,115 +526,276 @@
         </form>
     </section>
 
-    <!-- Task List -->
-    <section class="mt-5 space-y-3">
-        {#if tasks.length === 0}
-            <div class="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center dark:border-zinc-800 dark:bg-[#141413]">
-                <p class="text-base font-medium text-zinc-900 dark:text-zinc-100">
-                    {hasActiveFilters ? 'No tasks match your filters' : 'No tasks yet'}
-                </p>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                    {hasActiveFilters
-                        ? 'Try clearing your search or status filter to view all tasks.'
-                        : 'Create your first task to start tracking progress in your workspace.'}
-                </p>
-                <div class="mt-4 flex justify-center gap-2">
-                    {#if hasActiveFilters}
-                        <button
-                            type="button"
-                            onclick={resetFilters}
-                            class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                        >
-                            Clear filters
-                        </button>
-                    {:else}
-                        <button
-                            type="button"
-                            onclick={openCreateModal}
-                            class="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
-                        >
-                            Create your first task
-                        </button>
-                    {/if}
-                </div>
+    {#if viewMode === 'board'}
+        {#if filters.status}
+            <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <span>
+                    Board is filtered to status <strong>{STATUS_LABELS[filters.status as TaskStatus] ?? filters.status}</strong>. Clear status filter to see all columns.
+                </span>
+                <button
+                    type="button"
+                    onclick={() => {
+                        statusFilter = '';
+                        applyFilters({ status: '' });
+                    }}
+                    class="rounded-md border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-zinc-900 dark:text-amber-200"
+                >
+                    Show all columns
+                </button>
             </div>
-        {:else}
-            {#each tasks as task (task.id)}
-                <article class="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-300 sm:flex-row sm:items-center sm:p-5 dark:border-zinc-800 dark:bg-[#141413] dark:hover:border-zinc-700">
-                    <div class="min-w-0 flex-1 space-y-1.5">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span
-                                class={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[task.status]}`}
-                            >
-                                {STATUS_LABELS[task.status]}
+        {/if}
+
+        <!-- Kanban Board View -->
+        <section class="mt-5 grid gap-4 lg:grid-cols-3">
+            {#each KANBAN_COLUMNS as column (column.status)}
+                {@const columnTasks = tasksForColumn(column.status)}
+                {@const isDropActive = dragOverStatus === column.status}
+                <div
+                    role="region"
+                    aria-label={`${column.label} column`}
+                    ondragenter={(e) => handleColumnDragEnter(e, column.status)}
+                    ondragover={(e) => handleColumnDragOver(e, column.status)}
+                    ondragleave={(e) => handleColumnDragLeave(e, column.status)}
+                    ondrop={(e) => handleColumnDrop(e, column.status)}
+                    class={`flex min-h-[26rem] flex-col rounded-2xl border p-3.5 transition ${
+                        isDropActive
+                            ? 'border-zinc-900 bg-zinc-100/90 ring-2 ring-zinc-900/15 dark:border-zinc-200 dark:bg-zinc-900 dark:ring-zinc-200/20'
+                            : 'border-zinc-200 bg-zinc-100/70 dark:border-zinc-800 dark:bg-[#111110]'
+                    }`}
+                >
+                    <div class="mb-3 flex items-center justify-between px-1">
+                        <div class="flex items-center gap-2">
+                            <span class={`h-2.5 w-2.5 rounded-full ${column.dotClass}`}></span>
+                            <h2 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                                {column.label}
+                            </h2>
+                            <span class="rounded-full bg-zinc-200/80 px-2 py-0.5 text-xs font-medium text-zinc-700 tabular-nums dark:bg-zinc-800 dark:text-zinc-300">
+                                {columnTasks.length}
                             </span>
-                            <span
-                                class={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${PRIORITY_STYLES[task.priority]}`}
+                        </div>
+                        <button
+                            type="button"
+                            onclick={() => openCreateModal(column.status)}
+                            aria-label={`Add task to ${column.label}`}
+                            title={`Add task to ${column.label}`}
+                            class="rounded-md p-1 text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                        >
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-1 flex-col gap-3">
+                        {#if columnTasks.length === 0}
+                            <div class="flex flex-1 items-center justify-center rounded-xl border border-dashed border-zinc-300/90 p-6 text-center dark:border-zinc-800">
+                                <p class="text-xs text-zinc-500 dark:text-zinc-500">
+                                    Drop a task here or click + to add
+                                </p>
+                            </div>
+                        {:else}
+                            {#each columnTasks as task (task.id)}
+                                {@const projectStyle = task.project ? getProjectColorStyle(task.project.color) : null}
+                                <article
+                                    draggable={true}
+                                    ondragstart={(e) => handleDragStart(e, task)}
+                                    ondragend={handleDragEnd}
+                                    class={`group select-none cursor-grab rounded-xl border border-zinc-200 bg-white p-3.5 shadow-2xs transition active:cursor-grabbing dark:border-zinc-800 dark:bg-[#171716] ${
+                                        draggedTaskId === task.id
+                                            ? 'opacity-50 ring-2 ring-zinc-400'
+                                            : 'hover:border-zinc-300 dark:hover:border-zinc-700'
+                                    }`}
+                                >
+                                    <div class="mb-2 flex flex-wrap items-center gap-1.5">
+                                        {#if task.project && projectStyle}
+                                            <span
+                                                class={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${projectStyle.badge}`}
+                                            >
+                                                <span class={`h-1.5 w-1.5 rounded-full ${projectStyle.dot}`}></span>
+                                                {task.project.name}
+                                            </span>
+                                        {/if}
+                                        <span
+                                            class={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${PRIORITY_STYLES[task.priority]}`}
+                                        >
+                                            {PRIORITY_LABELS[task.priority]}
+                                        </span>
+                                    </div>
+
+                                    <h3
+                                        class={`text-sm font-semibold tracking-tight ${
+                                            task.status === 'done'
+                                                ? 'text-zinc-400 line-through dark:text-zinc-500'
+                                                : 'text-zinc-900 dark:text-zinc-100'
+                                        }`}
+                                    >
+                                        {task.title}
+                                    </h3>
+
+                                    {#if task.description}
+                                        <p class="mt-1 line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
+                                            {task.description}
+                                        </p>
+                                    {/if}
+
+                                    <div class="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+                                        <div class="flex items-center gap-2">
+                                            {#if task.due_date}
+                                                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                                    {task.due_date}
+                                                </span>
+                                            {/if}
+                                            <select
+                                                aria-label={`Move ${task.title} to status`}
+                                                value={task.status}
+                                                onchange={(e) =>
+                                                    moveTaskToStatus(task, e.currentTarget.value as TaskStatus)}
+                                                class="rounded-md border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                                            >
+                                                <option value="todo">To Do</option>
+                                                <option value="in_progress">In Progress</option>
+                                                <option value="done">Done</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="flex items-center gap-1">
+                                            <button
+                                                type="button"
+                                                onclick={() => openEditModal(task)}
+                                                class="rounded-md px-2 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={deletingId === task.id}
+                                                onclick={() => handleDelete(task)}
+                                                class="rounded-md px-2 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
+                                    </div>
+                                </article>
+                            {/each}
+                        {/if}
+                    </div>
+                </div>
+            {/each}
+        </section>
+    {:else}
+        <!-- List View -->
+        <section class="mt-5 space-y-3">
+            {#if displayedTasks.length === 0}
+                <div class="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center dark:border-zinc-800 dark:bg-[#141413]">
+                    <p class="text-base font-medium text-zinc-900 dark:text-zinc-100">
+                        {hasActiveFilters ? 'No tasks match your filters' : 'No tasks yet'}
+                    </p>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                        {hasActiveFilters
+                            ? 'Try clearing your search or project filter to view all tasks.'
+                            : 'Create your first task to start tracking progress in your workspace.'}
+                    </p>
+                    <div class="mt-4 flex justify-center gap-2">
+                        {#if hasActiveFilters}
+                            <button
+                                type="button"
+                                onclick={resetFilters}
+                                class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                             >
-                                {PRIORITY_LABELS[task.priority]} Priority
-                            </span>
-                            {#if task.due_date}
-                                <span class="inline-flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
-                                    <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                                        <path
-                                            fill-rule="evenodd"
-                                            d="M5.75 2a.75.75 0 0 1 .75.75V4h7V2.75a.75.75 0 0 1 1.5 0V4h.25A2.75 2.75 0 0 1 18 6.75v8.5A2.75 2.75 0 0 1 15.25 18H4.75A2.75 2.75 0 0 1 2 15.25v-8.5A2.75 2.75 0 0 1 4.75 4H5V2.75A.75.75 0 0 1 5.75 2Zm-1 5.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25v-6.5c0-.69-.56-1.25-1.25-1.25H4.75Z"
-                                            clip-rule="evenodd"
-                                        />
-                                    </svg>
-                                    Due {task.due_date}
+                                Clear filters
+                            </button>
+                        {:else}
+                            <button
+                                type="button"
+                                onclick={() => openCreateModal('todo')}
+                                class="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                            >
+                                Create your first task
+                            </button>
+                        {/if}
+                    </div>
+                </div>
+            {:else}
+                {#each displayedTasks as task (task.id)}
+                    {@const projectStyle = task.project ? getProjectColorStyle(task.project.color) : null}
+                    <article class="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-300 sm:flex-row sm:items-center sm:p-5 dark:border-zinc-800 dark:bg-[#141413] dark:hover:border-zinc-700">
+                        <div class="min-w-0 flex-1 space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                {#if task.project && projectStyle}
+                                    <span
+                                        class={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${projectStyle.badge}`}
+                                    >
+                                        <span class={`h-1.5 w-1.5 rounded-full ${projectStyle.dot}`}></span>
+                                        {task.project.name}
+                                    </span>
+                                {/if}
+                                <span
+                                    class={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[task.status]}`}
+                                >
+                                    {STATUS_LABELS[task.status]}
                                 </span>
+                                <span
+                                    class={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${PRIORITY_STYLES[task.priority]}`}
+                                >
+                                    {PRIORITY_LABELS[task.priority]} Priority
+                                </span>
+                                {#if task.due_date}
+                                    <span class="inline-flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
+                                        Due {task.due_date}
+                                    </span>
+                                {/if}
+                            </div>
+
+                            <h2
+                                class={`text-base font-semibold tracking-tight ${
+                                    task.status === 'done'
+                                        ? 'text-zinc-400 line-through dark:text-zinc-500'
+                                        : 'text-zinc-900 dark:text-zinc-100'
+                                }`}
+                            >
+                                {task.title}
+                            </h2>
+
+                            {#if task.description}
+                                <p class="line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{task.description}</p>
                             {/if}
                         </div>
 
-                        <h2
-                            class={`text-base font-semibold tracking-tight ${
-                                task.status === 'done'
-                                    ? 'text-zinc-400 line-through dark:text-zinc-500'
-                                    : 'text-zinc-900 dark:text-zinc-100'
-                            }`}
-                        >
-                            {task.title}
-                        </h2>
+                        <div class="flex shrink-0 flex-wrap items-center gap-2">
+                            <select
+                                aria-label={`Change status for ${task.title}`}
+                                value={task.status}
+                                onchange={(e) => moveTaskToStatus(task, e.currentTarget.value as TaskStatus)}
+                                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                            >
+                                <option value="todo">To Do</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="done">Done</option>
+                            </select>
 
-                        {#if task.description}
-                            <p class="line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{task.description}</p>
-                        {/if}
-                    </div>
+                            <button
+                                type="button"
+                                onclick={() => openEditModal(task)}
+                                class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            >
+                                Edit
+                            </button>
 
-                    <div class="flex shrink-0 flex-wrap items-center gap-2">
-                        <select
-                            aria-label={`Change status for ${task.title}`}
-                            value={task.status}
-                            onchange={(e) => handleQuickStatusChange(task, e.currentTarget.value as TaskStatus)}
-                            class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                        >
-                            <option value="todo">To Do</option>
-                            <option value="in_progress">In Progress</option>
-                            <option value="done">Done</option>
-                        </select>
-
-                        <button
-                            type="button"
-                            onclick={() => openEditModal(task)}
-                            class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                        >
-                            Edit
-                        </button>
-
-                        <button
-                            type="button"
-                            disabled={deletingId === task.id}
-                            onclick={() => handleDelete(task)}
-                            class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
-                        >
-                            {deletingId === task.id ? 'Deleting...' : 'Delete'}
-                        </button>
-                    </div>
-                </article>
-            {/each}
-        {/if}
-    </section>
+                            <button
+                                type="button"
+                                disabled={deletingId === task.id}
+                                onclick={() => handleDelete(task)}
+                                class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/80"
+                            >
+                                {deletingId === task.id ? 'Deleting...' : 'Delete'}
+                            </button>
+                        </div>
+                    </article>
+                {/each}
+            {/if}
+        </section>
+    {/if}
 
     <!-- Create / Edit Task Modal -->
     {#if modalOpen}
@@ -382,7 +817,7 @@
                     </button>
                 </div>
 
-                {#key editingTask ? `edit-${editingTask.id}` : 'create-task'}
+                {#key editingTask ? `edit-${editingTask.id}` : `create-${modalDefaultStatus}-${modalDefaultProjectId}`}
                     <Form
                         action={editingTask ? `/tasks/${editingTask.id}` : '/tasks'}
                         method={editingTask ? 'patch' : 'post'}
@@ -409,6 +844,29 @@
                                 />
                                 {#if errors.title}
                                     <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.title}</p>
+                                {/if}
+                            </div>
+
+                            <div>
+                                <label
+                                    for="task-project"
+                                    class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                                >
+                                    Project / Category
+                                </label>
+                                <select
+                                    id="task-project"
+                                    name="project_id"
+                                    value={modalDefaultProjectId}
+                                    class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                >
+                                    <option value="">Uncategorized</option>
+                                    {#each projects as project (project.id)}
+                                        <option value={String(project.id)}>{project.name}</option>
+                                    {/each}
+                                </select>
+                                {#if errors.project_id}
+                                    <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.project_id}</p>
                                 {/if}
                             </div>
 
@@ -443,7 +901,7 @@
                                     <select
                                         id="task-status"
                                         name="status"
-                                        value={editingTask?.status ?? 'todo'}
+                                        value={editingTask?.status ?? modalDefaultStatus}
                                         class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                                     >
                                         <option value="todo">To Do</option>
