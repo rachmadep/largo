@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/api"
+	"app/handlers/apidocs"
 	"app/handlers/apitokens"
 	"app/handlers/exports"
 )
@@ -16,6 +17,8 @@ import (
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
 	route.Get("/health", api.Health).Without(middleware.Throttle{})
+	route.Get("/openapi.json", apidocs.Spec).Without(middleware.Throttle{})
+	route.Get("/docs", apidocs.Show).Without(middleware.Throttle{})
 
 	route.Prefix("/v1").
 		Middleware(auth.Via(apitokens.User), middleware.ThrottlePerMinute(120).WithBucket("api-v1")).

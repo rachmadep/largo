@@ -414,9 +414,19 @@
                         Authenticate external scripts and CI pipelines against <code class="font-mono text-xs">/api/v1/*</code> using Bearer tokens.
                     </p>
                 </div>
-                <span class="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                    Authorization: Bearer lrg_...
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                        Authorization: Bearer lrg_...
+                    </span>
+                    <a
+                        href="/api/docs"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                    >
+                        Interactive API Docs (/api/docs) →
+                    </a>
+                </div>
             </div>
 
             {#if createdToken}
