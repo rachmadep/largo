@@ -2,6 +2,14 @@
 
 All notable changes to **Largo** are documented in this file.
 
+## [1.1.0] - 2026-12-19
+
+### Added — Phase III
+- **Recurring Tasks & Templates**: Daily/weekly/monthly recurring task rules with automatic idempotent occurrence spawning on completion and hourly `tasks:recurring` scheduler (`commands/recurring_run.go`, `jobs/process_recurring_tasks.go`). Reusable Task Checklist & Project Blueprint templates (`/templates`) with one-click instantiation.
+- **Time Tracking & Work Logs**: Live start/stop focus timer per task (auto-stops previous running timer), manual work log entries inside the Task Detail Drawer, and project/member time analytics in **Insights**.
+- **Multi-Workspace / Teams Switcher**: Organizations/workspaces (`workspaces`, `workspace_members`) with owner/admin/member RBAC, sidebar workspace switcher, scoped Dashboard/Projects queries, and `/workspaces` management UI.
+- **PWA, Offline Support & Production Deployment**: Installable `manifest.webmanifest`, service worker (`sw.js`) with `/offline.html` fallback and in-app offline banner, Caddy TLS config (`deploy/Caddyfile`), Fly.io config (`deploy/fly.toml`), and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## [1.0.0] - 2026-12-19
 
 First stable release of **Largo** (*Calm momentum for real-time work*), built on `go.laravel.com v0.4.0`, PostgreSQL 16, Inertia.js v3, Svelte 5, TypeScript, Tailwind CSS v4, and Reverb WebSockets.

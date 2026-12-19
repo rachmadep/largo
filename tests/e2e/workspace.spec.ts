@@ -12,6 +12,16 @@ test.describe('Largo Workspace E2E', () => {
         expect(docsRes?.status()).toBe(200);
         const html = await page.content();
         expect(html).toContain('/api/openapi.json');
+
+        // PWA manifest and service worker assets are publicly served.
+        const manifestRes = await request.get('/manifest.webmanifest');
+        expect(manifestRes.status()).toBe(200);
+        const manifest = await manifestRes.json();
+        expect(manifest.short_name).toBe('Largo');
+
+        const swRes = await request.get('/sw.js');
+        expect(swRes.status()).toBe(200);
+        expect(await swRes.text()).toContain('largo-static-v1');
     });
 
     test('login, workspace navigation, Markdown comment, webhooks, and settings', async ({ page }) => {
@@ -57,6 +67,8 @@ test.describe('Largo Workspace E2E', () => {
         // Navigate across key workspace sections.
         for (const [path, heading] of [
             ['/projects', 'Projects'],
+            ['/workspaces', 'Workspaces'],
+            ['/templates', 'Templates'],
             ['/insights', 'Insights'],
             ['/automations', 'Automations'],
             ['/webhooks', 'Webhooks'],

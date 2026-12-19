@@ -81,7 +81,15 @@
   - Safe HTML-escaping Markdown renderer (`resources/js/lib/markdown.ts`) for task descriptions and comments with `@mention` autocomplete, in-app notifications, and email alerts (`mails.CommentMention`).
   - PostgreSQL full-text search indexes across project descriptions, task descriptions, and comment bodies via `go.laravel.com/search` with strict tenant isolation.
 - **Playwright End-to-End Tests**:
-  - Automated Chromium E2E suite (`tests/e2e/workspace.spec.ts`, `npm run test:e2e`) covering OpenAPI docs, OAuth UI, login, Dashboard views, Markdown comments, Webhooks, and Settings, wired into `.github/workflows/ci.yml`.
+  - Automated Chromium E2E suite (`tests/e2e/workspace.spec.ts`, `npm run test:e2e`) covering OpenAPI docs, OAuth UI, login, Dashboard views, Markdown comments, Webhooks, Templates, Workspaces, PWA assets, and Settings, wired into `.github/workflows/ci.yml`.
+- **Recurring Tasks & Reusable Templates (`v1.1.0`)**:
+  - Daily/weekly/monthly recurring task schedules that automatically spawn the next occurrence on completion (idempotent) plus hourly `tasks:recurring` job and reusable Task/Project blueprint templates at `/templates`.
+- **Time Tracking & Work Logs (`v1.1.0`)**:
+  - Live start/stop focus timers per task (auto-stops previous timer), manual work logs inside the Task Detail Drawer, and total hours breakdown by project & member on **Insights**.
+- **Multi-Workspace / Teams Switcher (`v1.1.0`)**:
+  - Create and switch between team workspaces with owner/admin/member RBAC via the sidebar switcher and `/workspaces`, automatically scoping Projects and Dashboard boards.
+- **PWA & Offline Polish (`v1.1.0`)**:
+  - Installable web app manifest (`public/manifest.webmanifest`), service worker (`public/sw.js`) with `/offline.html` fallback, in-app offline status banner, and ready-to-use deployment templates in `deploy/` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Tech Stack
 

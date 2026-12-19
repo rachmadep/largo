@@ -19,3 +19,9 @@ void createInertiaApp({
         color: '#4F46E5',
     },
 });
+
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
+    window.addEventListener('load', () => {
+        void navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+}

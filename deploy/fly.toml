@@ -1,0 +1,36 @@
+app = "largo-app"
+primary_region = "sin"
+
+[build]
+image = "ghcr.io/rachmadep/largo:v1.1.0"
+
+[env]
+APP_ENV = "production"
+APP_DEBUG = "false"
+SESSION_DRIVER = "database"
+CACHE_STORE = "database"
+QUEUE_CONNECTION = "database"
+FILESYSTEM_DISK = "local"
+OTEL_SERVICE_NAME = "largo"
+
+[deploy]
+release_command = "/app/largo migrate --force"
+
+[http_service]
+internal_port = 8000
+force_https = true
+auto_stop_machines = "stop"
+auto_start_machines = true
+min_machines_running = 1
+
+[[http_service.checks]]
+grace_period = "10s"
+interval = "15s"
+method = "GET"
+timeout = "5s"
+path = "/api/health"
+
+[[vm]]
+memory = "512mb"
+cpu_kind = "shared"
+cpus = 1

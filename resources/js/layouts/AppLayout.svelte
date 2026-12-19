@@ -29,8 +29,25 @@
 
     let mobileMenuOpen = $state(false);
     let dismissedFlash = $state<string | null>(null);
+    let isOffline = $state(typeof navigator !== 'undefined' ? !navigator.onLine : false);
     let pendingChord = false;
     let chordTimer: number | undefined;
+
+    $effect(() => {
+        if (typeof window === 'undefined') return;
+        const onOnline = () => {
+            isOffline = false;
+        };
+        const onOffline = () => {
+            isOffline = true;
+        };
+        window.addEventListener('online', onOnline);
+        window.addEventListener('offline', onOffline);
+        return () => {
+            window.removeEventListener('online', onOnline);
+            window.removeEventListener('offline', onOffline);
+        };
+    });
 
     const user = $derived(page.props.auth?.user ?? null);
     const brandName = $derived(page.props.name || 'Largo');
@@ -534,6 +551,15 @@
         </header>
 
         <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+            {#if isOffline}
+                <div
+                    role="status"
+                    class="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+                >
+                    <span>You&apos;re currently offline. Live sync and changes will resume once reconnected.</span>
+                </div>
+            {/if}
+
             {#if user && !user.email_verified_at}
                 <div class="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center dark:border-amber-900/50 dark:bg-amber-950/35 dark:text-amber-200">
                     <div class="flex items-center gap-2.5">
