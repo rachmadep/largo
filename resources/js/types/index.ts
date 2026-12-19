@@ -1,5 +1,6 @@
 export type TaskStatus = 'todo' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high';
+export type RecurrenceRule = 'daily' | 'weekly' | 'monthly';
 export type ProjectColor = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'violet' | 'zinc';
 export type ProjectRole = 'member' | 'admin';
 
@@ -99,6 +100,10 @@ export interface Task {
     status: TaskStatus;
     priority: TaskPriority;
     due_date: string | null;
+    recurrence_rule?: RecurrenceRule | null;
+    recurrence_interval?: number;
+    next_recurrence_at?: string | null;
+    recurrence_parent_id?: number | null;
     created_at: string;
     updated_at: string;
     project?: Project | null;
@@ -246,6 +251,26 @@ export interface WorkflowRunSummary {
     wake_at?: string;
     created_at: string;
     finished_at?: string;
+}
+
+export interface TemplateTaskSpec {
+    title: string;
+    description?: string;
+    priority?: string;
+    subtasks?: string[];
+}
+
+export interface WorkspaceTemplate {
+    id: number;
+    kind: 'task' | 'project';
+    name: string;
+    description: string | null;
+    color: ProjectColor;
+    priority: TaskPriority;
+    recurrence_rule: RecurrenceRule | null;
+    subtasks: string[];
+    tasks: TemplateTaskSpec[];
+    created_at: string;
 }
 
 export interface ActiveSession {

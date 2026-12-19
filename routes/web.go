@@ -34,6 +34,7 @@ import (
 	"app/handlers/subtasks"
 	"app/handlers/taskbatches"
 	"app/handlers/tasks"
+	"app/handlers/templates"
 	"app/handlers/verification"
 	"app/handlers/webhooks"
 	"app/handlers/welcome"
@@ -73,6 +74,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Get("/insights", insights.Show).Name("insights.index")
 		route.Get("/automations", automations.Index).Name("automations.index")
+		route.Get("/templates", templates.Index).Name("templates.index")
+		route.Post("/templates", templates.Store).Name("templates.store")
+		route.Delete("/templates/{template}", templates.Destroy).Name("templates.destroy")
+		route.Post("/templates/{template}/apply", templates.Apply).Name("templates.apply")
 		route.Get("/webhooks", webhooks.Index).Name("webhooks.index")
 		route.Post("/projects/{project}/webhooks", webhooks.Store).Name("projects.webhooks.store")
 		route.Patch("/projects/{project}/webhooks/{webhook}", webhooks.Update).Name("projects.webhooks.update")

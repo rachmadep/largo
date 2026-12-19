@@ -93,6 +93,14 @@
             shortcut: 'G A',
             run: () => router.visit('/automations'),
         },
+        {
+            id: 'action-templates',
+            group: 'Actions',
+            label: 'Manage Templates',
+            subtitle: 'Reusable task checklists and project blueprints',
+            shortcut: 'G T',
+            run: () => router.visit('/templates'),
+        },
         ...(features.project_webhooks !== false
             ? [
                   {

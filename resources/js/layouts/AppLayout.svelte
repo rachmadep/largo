@@ -77,6 +77,7 @@
         { label: 'Projects', href: '/projects', active: page.url.startsWith('/projects') },
         { label: 'Insights', href: '/insights', active: page.url.startsWith('/insights') },
         { label: 'Automations', href: '/automations', active: page.url.startsWith('/automations') },
+        { label: 'Templates', href: '/templates', active: page.url.startsWith('/templates') },
         ...(features.project_webhooks !== false
             ? [{ label: 'Webhooks', href: '/webhooks', active: page.url.startsWith('/webhooks') }]
             : []),
@@ -145,6 +146,11 @@
             if (key === 'a') {
                 event.preventDefault();
                 router.visit('/automations');
+                return;
+            }
+            if (key === 't') {
+                event.preventDefault();
+                router.visit('/templates');
                 return;
             }
             if (key === 'w' && features.project_webhooks !== false) {
@@ -279,6 +285,10 @@
                     {:else if item.href === '/automations'}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path d="M11.983 1.907a.75.75 0 0 0-1.292-.657l-8.5 9.5A.75.75 0 0 0 2.75 12h6.572l-1.305 6.093a.75.75 0 0 0 1.292.657l8.5-9.5A.75.75 0 0 0 17.25 8h-6.572l1.305-6.093Z" />
+                        </svg>
+                    {:else if item.href === '/templates'}
+                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm2.25 8.5a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Zm0 3a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Z" />
                         </svg>
                     {:else if item.href === '/webhooks'}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

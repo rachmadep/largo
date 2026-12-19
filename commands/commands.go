@@ -7,4 +7,5 @@ var All = []laravel.Command{
 	&SendReminders{},
 	&TasksList{},
 	&TasksCreate{},
+	&RecurringRun{},
 }

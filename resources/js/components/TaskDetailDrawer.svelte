@@ -246,6 +246,11 @@
                 {#if task.due_date}
                     <span class="text-xs text-zinc-500 dark:text-zinc-400">Due {task.due_date}</span>
                 {/if}
+                {#if task.recurrence_rule}
+                    <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium capitalize text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        ↻ {task.recurrence_rule}{(task.recurrence_interval ?? 1) > 1 ? ` ×${task.recurrence_interval}` : ''}
+                    </span>
+                {/if}
             </div>
             <h2 class="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                 {task.title}

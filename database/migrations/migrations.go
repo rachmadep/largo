@@ -26,4 +26,6 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000020_create_webhooks_tables", Run: createWebhooksTables},
 	{Name: "0001_01_01_000021_add_social_login_to_users_table", Run: addSocialLoginToUsersTable},
 	{Name: "0001_01_01_000022_add_fulltext_indexes", Run: addFullTextIndexes},
+	{Name: "0001_01_01_000023_add_recurrence_to_tasks_table", Run: addRecurrenceToTasksTable},
+	{Name: "0001_01_01_000024_create_templates_table", Run: createTemplatesTable},
 }

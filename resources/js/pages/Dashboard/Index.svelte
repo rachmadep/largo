@@ -44,6 +44,8 @@
     let modalStatus = $state<TaskStatus>('todo');
     let modalPriority = $state<TaskPriority>('medium');
     let modalDueDate = $state('');
+    let modalRecurrenceRule = $state('');
+    let modalRecurrenceInterval = $state('1');
     let modalProjectId = $state('');
     let modalAssigneeId = $state('');
     let modalLabelIds = $state<number[]>([]);
@@ -300,6 +302,8 @@
             status: modalStatus,
             priority: modalPriority,
             due_date: modalDueDate || null,
+            recurrence_rule: modalRecurrenceRule || null,
+            recurrence_interval: modalRecurrenceRule ? Math.max(1, Number(modalRecurrenceInterval) || 1) : 1,
             label_ids: modalProjectId ? modalLabelIds : [],
         };
 
@@ -384,6 +388,8 @@
         modalStatus = defaultStatus;
         modalPriority = 'medium';
         modalDueDate = defaultDueDate;
+        modalRecurrenceRule = '';
+        modalRecurrenceInterval = '1';
         modalProjectId = filters.project_id && filters.project_id !== 'none' ? filters.project_id : '';
         modalAssigneeId = '';
         modalLabelIds = [];
@@ -399,6 +405,8 @@
         modalStatus = task.status;
         modalPriority = task.priority;
         modalDueDate = task.due_date ?? '';
+        modalRecurrenceRule = task.recurrence_rule ?? '';
+        modalRecurrenceInterval = String(task.recurrence_interval ?? 1);
         modalProjectId = task.project_id ? String(task.project_id) : '';
         modalAssigneeId = task.assignee_id ? String(task.assignee_id) : '';
         modalLabelIds = (task.labels ?? []).map((l) => l.id);
@@ -1001,6 +1009,14 @@
                                                     {task.due_date}
                                                 </span>
                                             {/if}
+                                            {#if task.recurrence_rule}
+                                                <span
+                                                    title={`Repeats ${task.recurrence_rule}`}
+                                                    class="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium capitalize text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                                >
+                                                    ↻ {task.recurrence_rule}
+                                                </span>
+                                            {/if}
                                             <select
                                                 aria-label={`Move ${task.title} to status`}
                                                 value={task.status}
@@ -1431,6 +1447,47 @@
                                 <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{modalErrors.due_date}</p>
                             {/if}
                         </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label
+                                for="task-recurrence"
+                                class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                            >
+                                Repeat
+                            </label>
+                            <select
+                                id="task-recurrence"
+                                name="recurrence_rule"
+                                bind:value={modalRecurrenceRule}
+                                class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            >
+                                <option value="">Does not repeat</option>
+                                <option value="daily">Daily</option>
+                                <option value="weekly">Weekly</option>
+                                <option value="monthly">Monthly</option>
+                            </select>
+                        </div>
+                        {#if modalRecurrenceRule}
+                            <div>
+                                <label
+                                    for="task-recurrence-interval"
+                                    class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                                >
+                                    Every (interval)
+                                </label>
+                                <input
+                                    id="task-recurrence-interval"
+                                    name="recurrence_interval"
+                                    type="number"
+                                    min="1"
+                                    max="30"
+                                    bind:value={modalRecurrenceInterval}
+                                    class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                />
+                            </div>
+                        {/if}
                     </div>
 
                     <div class="flex items-center justify-end gap-2 pt-3">
