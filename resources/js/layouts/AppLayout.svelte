@@ -71,10 +71,22 @@
     );
 
     const features = $derived(page.props.features ?? {});
+    const workspaces = $derived(page.props.workspaces ?? []);
+    const currentWorkspaceId = $derived(page.props.current_workspace_id ?? null);
+
+    function handleWorkspaceSwitch(event: Event) {
+        const val = (event.currentTarget as HTMLSelectElement).value;
+        router.post(
+            '/workspaces/switch',
+            { workspace_id: val ? Number(val) : null },
+            { preserveScroll: true },
+        );
+    }
 
     const navItems = $derived([
         { label: 'Dashboard', href: '/dashboard', active: page.url.startsWith('/dashboard') },
         { label: 'Projects', href: '/projects', active: page.url.startsWith('/projects') },
+        { label: 'Workspaces', href: '/workspaces', active: page.url.startsWith('/workspaces') },
         { label: 'Insights', href: '/insights', active: page.url.startsWith('/insights') },
         { label: 'Automations', href: '/automations', active: page.url.startsWith('/automations') },
         { label: 'Templates', href: '/templates', active: page.url.startsWith('/templates') },
@@ -151,6 +163,11 @@
             if (key === 't') {
                 event.preventDefault();
                 router.visit('/templates');
+                return;
+            }
+            if (key === 'o') {
+                event.preventDefault();
+                router.visit('/workspaces');
                 return;
             }
             if (key === 'w' && features.project_webhooks !== false) {
@@ -244,6 +261,24 @@
         </div>
 
         <nav class={`flex-1 space-y-1.5 p-3.5 ${$sidebarCollapsed ? 'lg:px-2.5' : ''}`}>
+            {#if user && workspaces.length > 0 && !$sidebarCollapsed}
+                <div class="mb-3 px-1">
+                    <label for="sidebar-workspace-switcher" class="sr-only">Switch workspace</label>
+                    <select
+                        id="sidebar-workspace-switcher"
+                        aria-label="Active workspace"
+                        value={currentWorkspaceId ? String(currentWorkspaceId) : ''}
+                        onchange={handleWorkspaceSwitch}
+                        class="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs font-medium text-zinc-800 focus:border-indigo-500 focus:outline-none dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-200"
+                    >
+                        <option value="">All Workspaces</option>
+                        {#each workspaces as ws (ws.id)}
+                            <option value={String(ws.id)}>{ws.name}</option>
+                        {/each}
+                    </select>
+                </div>
+            {/if}
+
             <p
                 class={`mb-2 px-2.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500 ${
                     $sidebarCollapsed ? 'lg:hidden' : ''
@@ -277,6 +312,10 @@
                     {:else if item.href === '/projects'}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path d="M3.75 3A1.75 1.75 0 0 0 2 4.75v3.26a3.235 3.235 0 0 1 1.75-.51h12.5c.644 0 1.245.188 1.75.51V6.75A1.75 1.75 0 0 0 16.25 5h-4.836a.25.25 0 0 1-.177-.073L9.823 3.513A1.75 1.75 0 0 0 8.586 3H3.75ZM3.75 9A1.75 1.75 0 0 0 2 10.75v4.5c0 .966.784 1.75 1.75 1.75h12.5A1.75 1.75 0 0 0 18 15.25v-4.5A1.75 1.75 0 0 0 16.25 9H3.75Z" />
+                        </svg>
+                    {:else if item.href === '/workspaces'}
+                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM14.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.615 16.428a1.224 1.224 0 0 1-.569-1.175 6.002 6.002 0 0 1 11.908 0c.058.467-.172.92-.57 1.174A9.953 9.953 0 0 1 7 18a9.953 9.953 0 0 1-5.385-1.572ZM14.5 16h-.106c.07-.297.088-.611.048-.933a7.47 7.47 0 0 0-1.588-3.755 4.502 4.502 0 0 1 5.874 2.636.818.818 0 0 1-.36.98A7.465 7.465 0 0 1 14.5 16Z" />
                         </svg>
                     {:else if item.href === '/insights'}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

@@ -10,8 +10,31 @@ export interface User {
     email: string;
     email_verified_at: string | null;
     provider?: string | null;
+    current_workspace_id?: number | null;
     created_at: string;
     updated_at: string;
+}
+
+export interface WorkspaceMember {
+    id: number;
+    workspace_id: number;
+    user_id: number;
+    role: 'admin' | 'member';
+    created_at: string;
+    updated_at: string;
+    user?: User | null;
+}
+
+export interface Workspace {
+    id: number;
+    owner_id: number;
+    name: string;
+    slug: string;
+    color: ProjectColor;
+    created_at: string;
+    updated_at: string;
+    owner?: User | null;
+    members?: WorkspaceMember[];
 }
 
 export interface ProjectMember {
@@ -353,6 +376,8 @@ export type SharedProps = {
     status: unknown;
     notifications?: SharedNotifications | null;
     features?: Record<string, boolean>;
+    workspaces?: Workspace[];
+    current_workspace_id?: number | null;
     auth: {
         user: User | null;
     };

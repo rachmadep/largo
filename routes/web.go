@@ -39,6 +39,7 @@ import (
 	"app/handlers/verification"
 	"app/handlers/webhooks"
 	"app/handlers/welcome"
+	"app/handlers/workspaces"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -74,6 +75,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Get("/insights", insights.Show).Name("insights.index")
+		route.Get("/workspaces", workspaces.Index).Name("workspaces.index")
+		route.Post("/workspaces", workspaces.Store).Name("workspaces.store")
+		route.Post("/workspaces/switch", workspaces.Switch).Name("workspaces.switch")
+		route.Patch("/workspaces/{workspace}", workspaces.Update).Name("workspaces.update")
+		route.Delete("/workspaces/{workspace}", workspaces.Destroy).Name("workspaces.destroy")
+		route.Post("/workspaces/{workspace}/members", workspaces.AddMember).Name("workspaces.members.store")
+		route.Patch("/workspaces/{workspace}/members/{member}", workspaces.UpdateMember).Name("workspaces.members.update")
+		route.Delete("/workspaces/{workspace}/members/{member}", workspaces.RemoveMember).Name("workspaces.members.destroy")
 		route.Get("/automations", automations.Index).Name("automations.index")
 		route.Get("/templates", templates.Index).Name("templates.index")
 		route.Post("/templates", templates.Store).Name("templates.store")

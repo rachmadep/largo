@@ -78,6 +78,14 @@
             run: () => router.visit('/projects'),
         },
         {
+            id: 'action-workspaces',
+            group: 'Actions',
+            label: 'Manage Workspaces & Teams',
+            subtitle: 'Switch teams and manage workspace members',
+            shortcut: 'G O',
+            run: () => router.visit('/workspaces'),
+        },
+        {
             id: 'action-insights',
             group: 'Actions',
             label: 'Open Insights & Analytics',

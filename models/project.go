@@ -17,6 +17,7 @@ type Project struct {
 
 	ID          int64     `json:"id" search:"filterable,sortable"`
 	UserID      int64     `json:"user_id" search:"filterable"`
+	WorkspaceID *int64    `json:"workspace_id" search:"filterable"`
 	Name        string    `json:"name" search:"text,weight=2"`
 	Description *string   `json:"description" search:"fulltext"`
 	Color       string    `json:"color" db:",default"`
@@ -24,6 +25,7 @@ type Project struct {
 	UpdatedAt   time.Time `json:"updated_at" search:"sortable"`
 
 	User        *User               `json:"user,omitzero" model:"belongs_to"`
+	Workspace   *Workspace          `json:"workspace,omitzero" model:"belongs_to"`
 	Members     []ProjectMember     `json:"members,omitzero" model:"has_many"`
 	Invitations []ProjectInvitation `json:"invitations,omitzero" model:"has_many"`
 	Labels      []Label             `json:"labels,omitzero" model:"has_many"`
@@ -42,8 +44,20 @@ func AccessibleProjectIDs(ctx context.Context, userID int64) ([]int64, error) {
 		return nil, err
 	}
 
-	ids := make([]int64, 0, len(owned)+len(memberships))
-	seen := make(map[int64]bool, len(owned)+len(memberships))
+	wsIDs, err := AccessibleWorkspaceIDs(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	var wsProjects []Project
+	if len(wsIDs) > 0 {
+		wsProjects, err = model.Query[Project]().WhereIn("workspace_id", wsIDs).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	ids := make([]int64, 0, len(owned)+len(memberships)+len(wsProjects))
+	seen := make(map[int64]bool, len(owned)+len(memberships)+len(wsProjects))
 	for _, p := range owned {
 		if !seen[p.ID] {
 			seen[p.ID] = true
@@ -56,7 +70,37 @@ func AccessibleProjectIDs(ctx context.Context, userID int64) ([]int64, error) {
 			ids = append(ids, m.ProjectID)
 		}
 	}
+	for _, p := range wsProjects {
+		if !seen[p.ID] {
+			seen[p.ID] = true
+			ids = append(ids, p.ID)
+		}
+	}
 
+	return ids, nil
+}
+
+func ScopedAccessibleProjectIDs(ctx context.Context, user *User) ([]int64, error) {
+	if user.CurrentWorkspaceID == nil {
+		return AccessibleProjectIDs(ctx, user.ID)
+	}
+	allowed, err := CanAccessWorkspaceID(ctx, *user.CurrentWorkspaceID, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return AccessibleProjectIDs(ctx, user.ID)
+	}
+	rows, err := model.Query[Project]().
+		WhereEq("workspace_id", *user.CurrentWorkspaceID).
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, p := range rows {
+		ids = append(ids, p.ID)
+	}
 	return ids, nil
 }
 
@@ -70,6 +114,15 @@ func CanAccessProjectID(ctx context.Context, projectID, userID int64) (bool, err
 	}
 	if project.UserID == userID {
 		return true, nil
+	}
+	if project.WorkspaceID != nil {
+		allowed, err := CanAccessWorkspaceID(ctx, *project.WorkspaceID, userID)
+		if err != nil {
+			return false, err
+		}
+		if allowed {
+			return true, nil
+		}
 	}
 
 	count, err := model.Query[ProjectMember]().
@@ -93,6 +146,15 @@ func CanManageProjectID(ctx context.Context, projectID, userID int64) (bool, err
 	}
 	if project.UserID == userID {
 		return true, nil
+	}
+	if project.WorkspaceID != nil {
+		allowed, err := CanManageWorkspaceID(ctx, *project.WorkspaceID, userID)
+		if err != nil {
+			return false, err
+		}
+		if allowed {
+			return true, nil
+		}
 	}
 
 	count, err := model.Query[ProjectMember]().

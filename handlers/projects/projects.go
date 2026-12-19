@@ -54,7 +54,7 @@ func (f *UpdateProject) Rules() validation.Rules {
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 
-	accessibleIDs, err := models.AccessibleProjectIDs(r, user.ID)
+	accessibleIDs, err := models.ScopedAccessibleProjectIDs(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -101,8 +101,16 @@ func Store(r *web.Request) *web.Response {
 		color = "indigo"
 	}
 
+	var workspaceID *int64
+	if user.CurrentWorkspaceID != nil {
+		if ok, _ := models.CanAccessWorkspaceID(r, *user.CurrentWorkspaceID, user.ID); ok {
+			workspaceID = user.CurrentWorkspaceID
+		}
+	}
+
 	project := models.Project{
 		UserID:      user.ID,
+		WorkspaceID: workspaceID,
 		Name:        form.Name,
 		Description: form.Description,
 		Color:       color,

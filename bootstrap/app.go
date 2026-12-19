@@ -119,11 +119,24 @@ func share(r *web.Request) (inertia.Props, error) {
 		return nil, err
 	}
 
+	var workspaces []models.Workspace
+	var currentWorkspaceID *int64
+	if user != nil {
+		var wsErr error
+		workspaces, wsErr = models.AccessibleWorkspaces(r, user.ID)
+		if wsErr != nil {
+			return nil, wsErr
+		}
+		currentWorkspaceID = user.CurrentWorkspaceID
+	}
+
 	return inertia.Props{
-		"name":          config.From(r).App.Name,
-		"status":        r.Session().Get("status"),
-		"notifications": notifications,
-		"features":      resolvedFeatures,
+		"name":                 config.From(r).App.Name,
+		"status":               r.Session().Get("status"),
+		"notifications":        notifications,
+		"features":             resolvedFeatures,
+		"workspaces":           workspaces,
+		"current_workspace_id": currentWorkspaceID,
 		"auth": inertia.Props{
 			"user": user,
 		},

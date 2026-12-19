@@ -29,4 +29,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000023_add_recurrence_to_tasks_table", Run: addRecurrenceToTasksTable},
 	{Name: "0001_01_01_000024_create_templates_table", Run: createTemplatesTable},
 	{Name: "0001_01_01_000025_create_time_entries_table", Run: createTimeEntriesTable},
+	{Name: "0001_01_01_000026_create_workspaces_tables", Run: createWorkspacesTables},
 }

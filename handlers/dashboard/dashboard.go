@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"time"
@@ -67,7 +68,7 @@ func Show(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 
-	accessibleIDs, err := models.AccessibleProjectIDs(r, user.ID)
+	accessibleIDs, err := models.ScopedAccessibleProjectIDs(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -96,6 +97,12 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	scopeQuery := func(q *model.Builder[models.Task]) *model.Builder[models.Task] {
+		if user.CurrentWorkspaceID != nil {
+			if len(accessibleIDs) == 0 {
+				return q.WhereEq("id", -1)
+			}
+			return q.WhereIn("project_id", accessibleIDs)
+		}
 		if len(accessibleIDs) == 0 {
 			return q.WhereEq("user_id", user.ID)
 		}
@@ -107,7 +114,12 @@ func Show(r *web.Request) *web.Response {
 		})
 	}
 
-	stats, err := actions.CachedDashboardStats(r, user.ID, filters.ProjectID, func(ctx context.Context) (actions.DashboardStats, error) {
+	cacheScope := filters.ProjectID
+	if user.CurrentWorkspaceID != nil {
+		cacheScope = fmt.Sprintf("ws%d:%s", *user.CurrentWorkspaceID, filters.ProjectID)
+	}
+
+	stats, err := actions.CachedDashboardStats(r, user.ID, cacheScope, func(ctx context.Context) (actions.DashboardStats, error) {
 		statsQuery := scopeQuery(model.Query[models.Task]())
 		if filters.ProjectID == "none" {
 			statsQuery = statsQuery.WhereEq("user_id", user.ID).WhereNull("project_id")
