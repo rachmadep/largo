@@ -188,6 +188,9 @@ func Show(r *web.Request) *web.Response {
 			WithWhere("attachments", func(q *model.Builder[models.Attachment]) *model.Builder[models.Attachment] {
 				return q.OrderByDesc("id")
 			}).
+			WithWhere("time_entries", func(q *model.Builder[models.TimeEntry]) *model.Builder[models.TimeEntry] {
+				return q.With("user").OrderByDesc("id")
+			}).
 			OrderByDesc("created_at").
 			OrderByDesc("id").
 			Get(r)

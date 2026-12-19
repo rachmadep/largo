@@ -35,6 +35,7 @@ import (
 	"app/handlers/taskbatches"
 	"app/handlers/tasks"
 	"app/handlers/templates"
+	"app/handlers/timeentries"
 	"app/handlers/verification"
 	"app/handlers/webhooks"
 	"app/handlers/welcome"
@@ -117,6 +118,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/tasks/{task}/attachments", attachments.Store).Name("tasks.attachments.store")
 		route.Get("/tasks/{task}/attachments/{attachment}", attachments.Show).Name("tasks.attachments.show")
 		route.Delete("/tasks/{task}/attachments/{attachment}", attachments.Destroy).Name("tasks.attachments.destroy")
+
+		route.Post("/tasks/{task}/timer/start", timeentries.Start).Name("tasks.timer.start")
+		route.Post("/tasks/{task}/timer/stop", timeentries.Stop).Name("tasks.timer.stop")
+		route.Post("/tasks/{task}/time-entries", timeentries.Store).Name("tasks.time_entries.store")
+		route.Delete("/tasks/{task}/time-entries/{entry}", timeentries.Destroy).Name("tasks.time_entries.destroy")
 
 		route.Get("/settings", settings.Edit).Name("settings.edit")
 		route.Patch("/settings/profile", settings.UpdateProfile).Name("settings.profile.update")

@@ -74,6 +74,7 @@ type Task struct {
 	Subtasks    []Subtask    `json:"subtasks,omitzero" model:"has_many"`
 	Comments    []Comment    `json:"comments,omitzero" model:"has_many"`
 	Attachments []Attachment `json:"attachments,omitzero" model:"has_many"`
+	TimeEntries []TimeEntry  `json:"time_entries,omitzero" model:"has_many"`
 }
 
 func ViewTask(task *Task) auth.Ability[User] {

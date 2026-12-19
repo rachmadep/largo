@@ -9,6 +9,7 @@
         InsightsSummary,
         ProjectBreakdown,
         Task,
+        TimeSummary,
     } from '@/types';
 
     interface Props {
@@ -18,6 +19,7 @@
         daily_trend: DailyTrendPoint[];
         overdue_tasks: Task[];
         activities: ActivityLog[];
+        time_summary?: TimeSummary;
     }
 
     let {
@@ -27,7 +29,23 @@
         daily_trend,
         overdue_tasks,
         activities,
+        time_summary = { total_seconds: 0, entries_count: 0, active_timers: 0, by_project: [], by_user: [] },
     }: Props = $props();
+
+    function formatHours(secs: number): string {
+        const h = Math.floor(secs / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        if (h > 0) return `${h}h ${m}m`;
+        if (m > 0) return `${m}m`;
+        return `${secs}s`;
+    }
+
+    const maxProjectTime = $derived(
+        Math.max(1, ...time_summary.by_project.map((p) => p.total_seconds)),
+    );
+    const maxUserTime = $derived(
+        Math.max(1, ...time_summary.by_user.map((u) => u.total_seconds)),
+    );
 
     const maxTrendBar = $derived(
         Math.max(
@@ -466,6 +484,80 @@
                         </span>
                     </div>
                 {/each}
+            </div>
+        {/if}
+    </section>
+
+    <!-- Time Tracking & Work Logs -->
+    <section class="mt-6 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#141413]">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-base font-semibold tracking-tight">Time Tracking &amp; Work Logs</h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                    Logged hours across your accessible projects and team members.
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    {formatHours(time_summary.total_seconds)} total
+                </span>
+                {#if time_summary.active_timers > 0}
+                    <span class="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
+                        {time_summary.active_timers} running
+                    </span>
+                {/if}
+            </div>
+        </div>
+
+        {#if time_summary.entries_count === 0}
+            <p class="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-xs text-zinc-500 dark:border-zinc-800">
+                No completed time logs yet. Start a timer or log minutes inside any task drawer.
+            </p>
+        {:else}
+            <div class="grid gap-6 md:grid-cols-2">
+                <div>
+                    <h3 class="mb-2 text-xs font-semibold tracking-wider text-zinc-400 uppercase">By Project</h3>
+                    <div class="space-y-2.5">
+                        {#each time_summary.by_project as bp (bp.name)}
+                            {@const style = getProjectColorStyle(bp.color)}
+                            <div>
+                                <div class="mb-1 flex items-center justify-between text-xs">
+                                    <span class="inline-flex items-center gap-1.5 font-medium text-zinc-800 dark:text-zinc-200">
+                                        <span class={`h-2 w-2 rounded-full ${style.dot}`}></span>
+                                        {bp.name}
+                                    </span>
+                                    <span class="font-mono text-zinc-500 tabular-nums">{formatHours(bp.total_seconds)}</span>
+                                </div>
+                                <div class="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                                    <div
+                                        class="h-full rounded-full bg-indigo-500"
+                                        style={`width: ${Math.max(4, Math.round((bp.total_seconds / maxProjectTime) * 100))}%`}
+                                    ></div>
+                                </div>
+                            </div>
+                        {/each}
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="mb-2 text-xs font-semibold tracking-wider text-zinc-400 uppercase">By Member</h3>
+                    <div class="space-y-2.5">
+                        {#each time_summary.by_user as bu (bu.user_id)}
+                            <div>
+                                <div class="mb-1 flex items-center justify-between text-xs">
+                                    <span class="font-medium text-zinc-800 dark:text-zinc-200">{bu.name}</span>
+                                    <span class="font-mono text-zinc-500 tabular-nums">{formatHours(bu.total_seconds)}</span>
+                                </div>
+                                <div class="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                                    <div
+                                        class="h-full rounded-full bg-sky-500"
+                                        style={`width: ${Math.max(4, Math.round((bu.total_seconds / maxUserTime) * 100))}%`}
+                                    ></div>
+                                </div>
+                            </div>
+                        {/each}
+                    </div>
+                </div>
             </div>
         {/if}
     </section>

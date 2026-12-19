@@ -28,5 +28,6 @@ func Show(r *web.Request) *web.Response {
 		"daily_trend":       inertia.Live(payload.DailyTrend, liveEvent).Throttle(300 * time.Millisecond),
 		"overdue_tasks":     inertia.Live(payload.OverdueTasks, liveEvent).Throttle(300 * time.Millisecond),
 		"activities":        inertia.Live(payload.Activities, liveEvent).Throttle(300 * time.Millisecond),
+		"time_summary":      inertia.Live(payload.TimeSummary, liveEvent).Throttle(300 * time.Millisecond),
 	})
 }

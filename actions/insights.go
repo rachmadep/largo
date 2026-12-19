@@ -108,6 +108,29 @@ type DailyTrendPoint struct {
 	Activities int    `json:"activities"`
 }
 
+type TimeByProject struct {
+	ProjectID    *int64 `json:"project_id"`
+	Name         string `json:"name"`
+	Color        string `json:"color"`
+	TotalSeconds int    `json:"total_seconds"`
+	EntriesCount int    `json:"entries_count"`
+}
+
+type TimeByUser struct {
+	UserID       int64  `json:"user_id"`
+	Name         string `json:"name"`
+	TotalSeconds int    `json:"total_seconds"`
+	EntriesCount int    `json:"entries_count"`
+}
+
+type TimeSummary struct {
+	TotalSeconds int             `json:"total_seconds"`
+	EntriesCount int             `json:"entries_count"`
+	ActiveTimers int             `json:"active_timers"`
+	ByProject    []TimeByProject `json:"by_project"`
+	ByUser       []TimeByUser    `json:"by_user"`
+}
+
 type InsightsPayload struct {
 	Summary          InsightsSummary      `json:"summary"`
 	ProjectBreakdown []ProjectBreakdown   `json:"project_breakdown"`
@@ -115,6 +138,7 @@ type InsightsPayload struct {
 	DailyTrend       []DailyTrendPoint    `json:"daily_trend"`
 	OverdueTasks     []models.Task        `json:"overdue_tasks"`
 	Activities       []models.ActivityLog `json:"activities"`
+	TimeSummary      TimeSummary          `json:"time_summary"`
 }
 
 func BuildInsights(ctx context.Context, userID int64) (InsightsPayload, error) {
@@ -351,6 +375,80 @@ func BuildInsights(ctx context.Context, userID int64) (InsightsPayload, error) {
 		overdueTasks = overdueTasks[:8]
 	}
 
+	timeSummary := TimeSummary{
+		ByProject: []TimeByProject{},
+		ByUser:    []TimeByUser{},
+	}
+	if len(tasks) > 0 {
+		taskIDs := make([]int64, 0, len(tasks))
+		taskMap := make(map[int64]models.Task, len(tasks))
+		for _, t := range tasks {
+			taskIDs = append(taskIDs, t.ID)
+			taskMap[t.ID] = t
+		}
+		entries, err := model.Query[models.TimeEntry]().
+			WhereIn("task_id", taskIDs).
+			With("user").
+			Get(ctx)
+		if err != nil {
+			return InsightsPayload{}, err
+		}
+		byProj := map[int64]*TimeByProject{}
+		var uncatTime *TimeByProject
+		byUsr := map[int64]*TimeByUser{}
+		for _, e := range entries {
+			if e.EndedAt == nil {
+				timeSummary.ActiveTimers++
+				continue
+			}
+			timeSummary.TotalSeconds += e.DurationSeconds
+			timeSummary.EntriesCount++
+			t := taskMap[e.TaskID]
+			if t.ProjectID != nil && t.Project != nil {
+				bp, ok := byProj[*t.ProjectID]
+				if !ok {
+					pid := *t.ProjectID
+					bp = &TimeByProject{ProjectID: &pid, Name: t.Project.Name, Color: t.Project.Color}
+					byProj[*t.ProjectID] = bp
+				}
+				bp.TotalSeconds += e.DurationSeconds
+				bp.EntriesCount++
+			} else {
+				if uncatTime == nil {
+					uncatTime = &TimeByProject{Name: "Uncategorized", Color: "zinc"}
+				}
+				uncatTime.TotalSeconds += e.DurationSeconds
+				uncatTime.EntriesCount++
+			}
+			bu, ok := byUsr[e.UserID]
+			if !ok {
+				uname := "Member"
+				if e.User != nil {
+					uname = e.User.Name
+				}
+				bu = &TimeByUser{UserID: e.UserID, Name: uname}
+				byUsr[e.UserID] = bu
+			}
+			bu.TotalSeconds += e.DurationSeconds
+			bu.EntriesCount++
+		}
+		for _, bp := range byProj {
+			timeSummary.ByProject = append(timeSummary.ByProject, *bp)
+		}
+		if uncatTime != nil {
+			timeSummary.ByProject = append(timeSummary.ByProject, *uncatTime)
+		}
+		slices.SortFunc(timeSummary.ByProject, func(a, b TimeByProject) int {
+			return cmp.Compare(b.TotalSeconds, a.TotalSeconds)
+		})
+		for _, bu := range byUsr {
+			timeSummary.ByUser = append(timeSummary.ByUser, *bu)
+		}
+		slices.SortFunc(timeSummary.ByUser, func(a, b TimeByUser) int {
+			return cmp.Compare(b.TotalSeconds, a.TotalSeconds)
+		})
+	}
+
 	return InsightsPayload{
 		Summary:          summary,
 		ProjectBreakdown: projectBreakdown,
@@ -358,5 +456,6 @@ func BuildInsights(ctx context.Context, userID int64) (InsightsPayload, error) {
 		DailyTrend:       trend,
 		OverdueTasks:     overdueTasks,
 		Activities:       activities,
+		TimeSummary:      timeSummary,
 	}, nil
 }

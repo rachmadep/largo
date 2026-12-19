@@ -19,7 +19,114 @@
     const subtasks = $derived(task.subtasks ?? []);
     const comments = $derived(task.comments ?? []);
     const attachments = $derived(task.attachments ?? []);
+    const timeEntries = $derived(task.time_entries ?? []);
     const taskLabels = $derived(task.labels ?? []);
+
+    const activeMyTimer = $derived(
+        timeEntries.find((e) => e.ended_at === null && e.user_id === currentUser?.id) ?? null,
+    );
+    const totalLoggedSeconds = $derived(
+        timeEntries.reduce((acc, e) => acc + (e.ended_at ? e.duration_seconds : 0), 0),
+    );
+
+    let nowTick = $state(Date.now());
+    let manualMinutes = $state('30');
+    let manualNote = $state('');
+    let timeBusy = $state(false);
+
+    $effect(() => {
+        if (!activeMyTimer) return;
+        const interval = window.setInterval(() => {
+            nowTick = Date.now();
+        }, 1000);
+        return () => window.clearInterval(interval);
+    });
+
+    const liveElapsedSeconds = $derived(
+        activeMyTimer
+            ? Math.max(0, Math.floor((nowTick - new Date(activeMyTimer.started_at).getTime()) / 1000))
+            : 0,
+    );
+
+    function formatTimer(secs: number): string {
+        const h = Math.floor(secs / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        const s = secs % 60;
+        if (h > 0) {
+            return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatLogged(secs: number): string {
+        const h = Math.floor(secs / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        if (h > 0) return `${h}h ${m}m`;
+        if (m > 0) return `${m}m`;
+        return `${secs}s`;
+    }
+
+    function startTimer() {
+        timeBusy = true;
+        router.post(
+            `/tasks/${task.id}/timer/start`,
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onFinish: () => {
+                    timeBusy = false;
+                },
+            },
+        );
+    }
+
+    function stopTimer() {
+        timeBusy = true;
+        router.post(
+            `/tasks/${task.id}/timer/stop`,
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onFinish: () => {
+                    timeBusy = false;
+                },
+            },
+        );
+    }
+
+    function logManualTime(event: SubmitEvent) {
+        event.preventDefault();
+        const mins = Number(manualMinutes);
+        if (!mins || mins < 1) return;
+        timeBusy = true;
+        router.post(
+            `/tasks/${task.id}/time-entries`,
+            {
+                duration_minutes: mins,
+                note: manualNote.trim() || null,
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => {
+                    manualNote = '';
+                    manualMinutes = '30';
+                },
+                onFinish: () => {
+                    timeBusy = false;
+                },
+            },
+        );
+    }
+
+    function deleteTimeEntry(entryId: number) {
+        router.delete(`/tasks/${task.id}/time-entries/${entryId}`, {
+            preserveScroll: true,
+            preserveState: true,
+        });
+    }
     const projectLabels = $derived(
         task.project_id ? (projects.find((p) => p.id === task.project_id)?.labels ?? []) : [],
     );
@@ -515,6 +622,103 @@
                     {/if}
                 {/snippet}
             </Form>
+        </section>
+
+        <!-- Time Tracking -->
+        <section class="space-y-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+            <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                    Time Tracking
+                </h3>
+                <span class="rounded-full bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-700 tabular-nums dark:bg-zinc-800 dark:text-zinc-300">
+                    Total {formatLogged(totalLoggedSeconds + liveElapsedSeconds)}
+                </span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-900/50">
+                {#if activeMyTimer}
+                    <div class="flex items-center gap-2">
+                        <span class="h-2 w-2 animate-pulse rounded-full bg-rose-500"></span>
+                        <span class="font-mono text-sm font-semibold text-zinc-900 tabular-nums dark:text-zinc-100">
+                            {formatTimer(liveElapsedSeconds)}
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        disabled={timeBusy}
+                        onclick={stopTimer}
+                        class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-500 disabled:opacity-50"
+                    >
+                        Stop Timer
+                    </button>
+                {:else}
+                    <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                        Track live focus time on this task.
+                    </span>
+                    <button
+                        type="button"
+                        disabled={timeBusy}
+                        onclick={startTimer}
+                        class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                    >
+                        Start Timer
+                    </button>
+                {/if}
+            </div>
+
+            <form onsubmit={logManualTime} class="flex flex-wrap items-center gap-2">
+                <input
+                    type="number"
+                    min="1"
+                    max="1440"
+                    required
+                    bind:value={manualMinutes}
+                    aria-label="Minutes"
+                    placeholder="Min"
+                    class="w-20 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+                <input
+                    type="text"
+                    bind:value={manualNote}
+                    aria-label="Work log note"
+                    placeholder="Optional note..."
+                    class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+                <button
+                    type="submit"
+                    disabled={timeBusy}
+                    class="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                    Log time
+                </button>
+            </form>
+
+            {#if timeEntries.length > 0}
+                <ul class="space-y-1.5">
+                    {#each timeEntries as entry (entry.id)}
+                        <li class="flex items-center justify-between gap-2 rounded-lg border border-zinc-200/80 px-3 py-2 text-xs dark:border-zinc-800">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                                        {entry.ended_at ? formatLogged(entry.duration_seconds) : 'Running...'}
+                                    </span>
+                                    <span class="text-zinc-400">· {entry.user?.name ?? 'Member'}</span>
+                                </div>
+                                {#if entry.note}
+                                    <p class="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{entry.note}</p>
+                                {/if}
+                            </div>
+                            <button
+                                type="button"
+                                onclick={() => deleteTimeEntry(entry.id)}
+                                class="rounded px-1.5 py-0.5 text-[11px] text-zinc-400 hover:bg-zinc-100 hover:text-rose-600 dark:hover:bg-zinc-800 dark:hover:text-rose-400"
+                            >
+                                Delete
+                            </button>
+                        </li>
+                    {/each}
+                </ul>
+            {/if}
         </section>
 
         <!-- Comments -->

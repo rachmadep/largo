@@ -90,6 +90,42 @@ export interface Attachment {
     updated_at: string;
 }
 
+export interface TimeEntry {
+    id: number;
+    task_id: number;
+    user_id: number;
+    started_at: string;
+    ended_at: string | null;
+    duration_seconds: number;
+    note: string | null;
+    created_at: string;
+    updated_at: string;
+    user?: User | null;
+}
+
+export interface TimeByProject {
+    project_id: number | null;
+    name: string;
+    color: ProjectColor;
+    total_seconds: number;
+    entries_count: number;
+}
+
+export interface TimeByUser {
+    user_id: number;
+    name: string;
+    total_seconds: number;
+    entries_count: number;
+}
+
+export interface TimeSummary {
+    total_seconds: number;
+    entries_count: number;
+    active_timers: number;
+    by_project: TimeByProject[];
+    by_user: TimeByUser[];
+}
+
 export interface Task {
     id: number;
     user_id: number;
@@ -112,6 +148,7 @@ export interface Task {
     subtasks?: Subtask[];
     comments?: Comment[];
     attachments?: Attachment[];
+    time_entries?: TimeEntry[];
 }
 
 export interface TaskStats {
