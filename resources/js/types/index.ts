@@ -8,6 +8,7 @@ export interface User {
     name: string;
     email: string;
     email_verified_at: string | null;
+    provider?: string | null;
     created_at: string;
     updated_at: string;
 }
@@ -244,6 +245,14 @@ export interface WorkflowRunSummary {
     wake_at?: string;
     created_at: string;
     finished_at?: string;
+}
+
+export interface ActiveSession {
+    id: string;
+    ip_address: string | null;
+    user_agent: string | null;
+    last_activity: string | null;
+    is_current: boolean;
 }
 
 export interface FeatureFlagMeta {

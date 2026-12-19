@@ -2,19 +2,89 @@
     import { Form, Link, router, usePage } from '@inertiajs/svelte';
     import AppLayout from '@/layouts/AppLayout.svelte';
     import { setTheme, systemTheme, themePreference, type ThemePreference } from '@/lib/theme';
-    import type { APIToken, FeatureFlagMeta, SharedProps } from '@/types';
+    import type { APIToken, ActiveSession, FeatureFlagMeta, SharedProps } from '@/types';
 
     interface Props {
         tokens?: APIToken[];
         available_abilities?: string[];
         feature_catalog?: FeatureFlagMeta[];
+        has_password?: boolean;
+        sessions?: ActiveSession[];
     }
 
     let {
         tokens = [],
         available_abilities = ['read', 'write', 'exports'],
         feature_catalog = [],
+        has_password = true,
+        sessions = [],
     }: Props = $props();
+
+    let revokingSessionId = $state<string | null>(null);
+    let loggingOutOthers = $state(false);
+    let unlinkingSocial = $state(false);
+
+    function unlinkSocial() {
+        if (!window.confirm('Disconnect your linked social account?')) return;
+        unlinkingSocial = true;
+        router.delete('/settings/social', {
+            preserveScroll: true,
+            onFinish: () => {
+                unlinkingSocial = false;
+            },
+        });
+    }
+
+    function revokeSession(sessionId: string) {
+        revokingSessionId = sessionId;
+        router.delete(`/settings/sessions/${encodeURIComponent(sessionId)}`, {
+            preserveScroll: true,
+            onFinish: () => {
+                revokingSessionId = null;
+            },
+        });
+    }
+
+    function logoutOtherSessions() {
+        if (!window.confirm('Log out all other active browser sessions?')) return;
+        loggingOutOthers = true;
+        router.post(
+            '/settings/sessions/logout-others',
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    loggingOutOthers = false;
+                },
+            },
+        );
+    }
+
+    function describeUserAgent(ua: string | null): string {
+        if (!ua) return 'Unknown device';
+        const lower = ua.toLowerCase();
+        const browser = lower.includes('edg/')
+            ? 'Edge'
+            : lower.includes('chrome/')
+              ? 'Chrome'
+              : lower.includes('firefox/')
+                ? 'Firefox'
+                : lower.includes('safari/')
+                  ? 'Safari'
+                  : 'Browser';
+        const os = lower.includes('mac os')
+            ? 'macOS'
+            : lower.includes('windows')
+              ? 'Windows'
+              : lower.includes('linux')
+                ? 'Linux'
+                : lower.includes('android')
+                  ? 'Android'
+                  : lower.includes('iphone') || lower.includes('ipad')
+                    ? 'iOS'
+                    : 'Unknown OS';
+        return `${browser} on ${os}`;
+    }
 
     const page = usePage<SharedProps>();
     const user = $derived(page.props.auth?.user ?? null);
@@ -312,9 +382,15 @@
         <!-- Password Card -->
         <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#141413]">
             <div class="mb-5">
-                <h2 class="text-base font-semibold tracking-tight">Update Password</h2>
+                <h2 class="text-base font-semibold tracking-tight">
+                    {has_password ? 'Update Password' : 'Set Password'}
+                </h2>
                 <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                    Ensure your account uses a strong password (minimum 8 characters). Updating your password logs out other devices.
+                    {#if has_password}
+                        Ensure your account uses a strong password (minimum 8 characters). Updating your password logs out other devices.
+                    {:else}
+                        Your account currently signs in with a social provider. Set a password to also sign in with email or unlink your provider.
+                    {/if}
                 </p>
             </div>
 
@@ -327,25 +403,27 @@
                 class="space-y-4"
             >
                 {#snippet children({ errors, processing, recentlySuccessful })}
-                    <div>
-                        <label
-                            for="current_password"
-                            class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                        >
-                            Current password
-                        </label>
-                        <input
-                            id="current_password"
-                            name="current_password"
-                            type="password"
-                            required
-                            autocomplete="current-password"
-                            class="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                        />
-                        {#if errors.current_password}
-                            <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{errors.current_password}</p>
-                        {/if}
-                    </div>
+                    {#if has_password}
+                        <div>
+                            <label
+                                for="current_password"
+                                class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                            >
+                                Current password
+                            </label>
+                            <input
+                                id="current_password"
+                                name="current_password"
+                                type="password"
+                                required
+                                autocomplete="current-password"
+                                class="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                            />
+                            {#if errors.current_password}
+                                <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{errors.current_password}</p>
+                            {/if}
+                        </div>
+                    {/if}
 
                     <div>
                         <label
@@ -393,7 +471,7 @@
                             disabled={processing}
                             class="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
                         >
-                            {processing ? 'Updating...' : 'Update password'}
+                            {processing ? 'Saving...' : has_password ? 'Update password' : 'Set password'}
                         </button>
                         {#if recentlySuccessful}
                             <span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">
@@ -403,6 +481,113 @@
                     </div>
                 {/snippet}
             </Form>
+        </section>
+
+        <!-- Connected Accounts Card -->
+        <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#141413]">
+            <div class="mb-4">
+                <h2 class="text-base font-semibold tracking-tight">Connected Accounts</h2>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                    Link GitHub or Google for fast single sign-on access to your Largo workspace.
+                </p>
+            </div>
+
+            {#if user?.provider}
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-4 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/25">
+                    <div class="flex items-center gap-2.5">
+                        <span class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold uppercase text-white">
+                            Connected
+                        </span>
+                        <span class="text-sm font-medium capitalize text-zinc-900 dark:text-zinc-100">
+                            {user.provider}
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        disabled={!has_password || unlinkingSocial}
+                        onclick={unlinkSocial}
+                        title={!has_password ? 'Set a password first to disconnect your social account' : 'Disconnect provider'}
+                        class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-900/60 dark:bg-zinc-900 dark:text-rose-300"
+                    >
+                        {unlinkingSocial ? 'Disconnecting...' : 'Disconnect'}
+                    </button>
+                </div>
+            {:else}
+                <div class="flex flex-wrap gap-3">
+                    <a
+                        href="/auth/github/redirect"
+                        class="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                        Connect GitHub
+                    </a>
+                    <a
+                        href="/auth/google/redirect"
+                        class="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                        Connect Google
+                    </a>
+                </div>
+            {/if}
+        </section>
+
+        <!-- Active Browser Sessions Card -->
+        <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#141413]">
+            <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-semibold tracking-tight">Active Browser Sessions</h2>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                        Manage and revoke active sessions across your browsers and devices.
+                    </p>
+                </div>
+                {#if sessions.some((s) => !s.is_current)}
+                    <button
+                        type="button"
+                        disabled={loggingOutOthers}
+                        onclick={logoutOtherSessions}
+                        class="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                        {loggingOutOthers ? 'Logging out...' : 'Log out other sessions'}
+                    </button>
+                {/if}
+            </div>
+
+            {#if sessions.length === 0}
+                <p class="rounded-xl border border-dashed border-zinc-200 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
+                    No database-backed sessions found for this account.
+                </p>
+            {:else}
+                <div class="space-y-2">
+                    {#each sessions as s (s.id)}
+                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/80 px-4 py-3 dark:border-zinc-800">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                        {describeUserAgent(s.user_agent)}
+                                    </p>
+                                    {#if s.is_current}
+                                        <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                            Current device
+                                        </span>
+                                    {/if}
+                                </div>
+                                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                    IP: {s.ip_address || 'Unknown'} · Last active: {formatShortDate(s.last_activity)}
+                                </p>
+                            </div>
+                            {#if !s.is_current}
+                                <button
+                                    type="button"
+                                    disabled={revokingSessionId === s.id}
+                                    onclick={() => revokeSession(s.id)}
+                                    class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                                >
+                                    Revoke
+                                </button>
+                            {/if}
+                        </div>
+                    {/each}
+                </div>
+            {/if}
         </section>
 
         <!-- Personal Access Tokens (REST API) -->

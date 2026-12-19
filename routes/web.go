@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/activesessions"
 	"app/handlers/apitokens"
 	"app/handlers/attachments"
 	"app/handlers/automations"
@@ -29,6 +30,7 @@ import (
 	"app/handlers/search"
 	"app/handlers/sessions"
 	"app/handlers/settings"
+	"app/handlers/sociallogin"
 	"app/handlers/subtasks"
 	"app/handlers/taskbatches"
 	"app/handlers/tasks"
@@ -40,6 +42,8 @@ import (
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", welcome.Show).Name("home")
 	route.Get("/invitations/{token}", projectinvitations.Show).Name("invitations.show")
+	route.Get("/auth/{provider}/redirect", sociallogin.Redirect).Name("social.redirect")
+	route.Get("/auth/{provider}/callback", sociallogin.Callback).Name("social.callback")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
@@ -116,6 +120,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(auth.RequireVerifiedEmail{})
 		route.Delete("/settings/tokens/{token}", apitokens.Destroy).Name("settings.tokens.destroy")
 		route.Patch("/settings/features/{feature}", featureflags.Update).Name("settings.features.update")
+		route.Delete("/settings/social", sociallogin.Unlink).Name("settings.social.unlink")
+		route.Delete("/settings/sessions/{session}", activesessions.Destroy).Name("settings.sessions.destroy")
+		route.Post("/settings/sessions/logout-others", activesessions.DestroyOthers).Name("settings.sessions.logout_others")
 
 		route.Patch("/notifications/{notification}", notifications.Update).Name("notifications.update")
 		route.Delete("/notifications/{notification}", notifications.Destroy).Name("notifications.destroy")

@@ -70,7 +70,7 @@ func ensureUser(ctx context.Context, name, email, password string) (models.User,
 	return factories.User.Create(ctx, func(u *models.User) {
 		u.Name = name
 		u.Email = email
-		u.Password = hashed
+		u.Password = &hashed
 	})
 }
 

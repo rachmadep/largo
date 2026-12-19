@@ -43,8 +43,8 @@ func TestUsersCanRegisterAndAreLoggedIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.Password == "secret123" || created.Password == "" {
-		t.Fatalf("expected hashed password, got %q", created.Password)
+	if created.Password == nil || *created.Password == "secret123" || *created.Password == "" {
+		t.Fatalf("expected hashed password, got %v", created.Password)
 	}
 
 	client.Get("/dashboard").AssertOK().AssertInertia("Dashboard/Index")
