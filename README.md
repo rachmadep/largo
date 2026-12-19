@@ -67,7 +67,21 @@
   - Multi-step durable `go.laravel.com/workflow` execution (`workflows/workflows.go`) powering async **CSV/JSON Workspace Exports** (saved to private disk via `storage.Put`) and idempotent **Sprint Rollover** (`workflow.StartOnce`) on overdue tasks, monitored in **Automations** (`/automations`) with scheduled recovery (`workflow:recover`, `workflow:prune`).
 - **Event-Driven Caching, Observability & Security Hardening**:
   - Cached **Insights** and version-scoped **Dashboard KPI** queries (`cache.Remember`), automatically invalidated via listeners (`listeners/invalidate_cache.go`) on task/project mutations.
-  - Global security headers middleware (`Referrer-Policy`, `Permissions-Policy`, `X-Permitted-Cross-Domain-Policies`, debug `Server-Timing`), slow-query warnings (`QueryListener` > 200ms), structured `slog` auth/workflow audit listeners, and multi-arch GHCR Release CD (`.github/workflows/release.yml`).
+  - Global security headers middleware (`Referrer-Policy`, `Permissions-Policy`, `X-Permitted-Cross-Domain-Policies`, debug `Server-Timing`), slow-query warnings (`QueryListener` > 200ms), structured `slog` auth/workflow audit listeners, **OpenTelemetry** tracing (`tracing.Start`), and multi-arch GHCR Release CD (`.github/workflows/release.yml`).
+- **Outgoing Webhooks & Feature Flags**:
+  - HMAC-SHA256 signed project webhooks (`X-Largo-Signature-256`) queued via `jobs.DeliverWebhook` with 10s timeouts, URL redaction (`httpclient.RedactURL`), delivery logs, test pings, and `/webhooks` management UI.
+  - Database-backed per-user **Feature Flags** (`calendar_view`, `bulk_actions`, `sprint_rollover`, `project_webhooks`) resolved into Inertia shared props and toggled live in Settings.
+- **OpenAPI 3.1 Spec, Interactive Docs & Largo CLI**:
+  - Embedded OpenAPI `3.1.0` specification at `/api/openapi.json` and interactive **Scalar API Reference** at `/api/docs`.
+  - Console commands `tasks:list` (`--email`, `--status`, `--priority`, `--json`) and `tasks:create` (`--email`, `--title`, `--priority`, `--status`, `--project`).
+- **Social Login (GitHub & Google) & Active Sessions Manager**:
+  - OAuth sign-in and account linking powered by `go.laravel.com/auth/social` (`GET /auth/{provider}/redirect` & `/callback`), safe unlink guard requiring a password, and initial password setup for social-only accounts.
+  - Database-backed **Active Browser Sessions** manager in Settings to inspect connected devices, revoke individual sessions, or log out all other sessions.
+- **Markdown Rendering, `@Mentions` & PostgreSQL Full-Text Search**:
+  - Safe HTML-escaping Markdown renderer (`resources/js/lib/markdown.ts`) for task descriptions and comments with `@mention` autocomplete, in-app notifications, and email alerts (`mails.CommentMention`).
+  - PostgreSQL full-text search indexes across project descriptions, task descriptions, and comment bodies via `go.laravel.com/search` with strict tenant isolation.
+- **Playwright End-to-End Tests**:
+  - Automated Chromium E2E suite (`tests/e2e/workspace.spec.ts`, `npm run test:e2e`) covering OpenAPI docs, OAuth UI, login, Dashboard views, Markdown comments, Webhooks, and Settings, wired into `.github/workflows/ci.yml`.
 
 ## Tech Stack
 
@@ -140,10 +154,12 @@
 | `events/` | Broadcastable (`WorkspaceUpdated`) and domain (`ActivityRecorded`) events |
 | `listeners/` | Registered event listeners (`RecordActivity`) in `listeners.All` |
 | `actions/` | Reusable domain actions (`SendDueTaskReminders`, `BroadcastWorkspaceSync`) |
-| `commands/` | Console commands (`inspire`, `reminders:send`) and scheduled tasks (`commands/schedule.go`) |
-| `jobs/` | Queued background jobs (`SendTaskDueReminders`) registered in `jobs.All` |
-| `mails/` | Mailables (`TaskDueReminder`) rendered via `resources/views/mails/` |
-| `handlers/` | Resource-oriented handlers (`api`, `apitokens`, `attachments`, `automations`, `comments`, `dashboard`, `exports`, `insights`, `labels`, `notificationreads`, `notifications`, `passwords`, `projectinvitations`, `projectmembers`, `projects`, `registrations`, `reminderchecks`, `search`, `sessions`, `settings`, `subtasks`, `taskbatches`, `tasks`, `verification`, `welcome`) |
+| `commands/` | Console commands (`inspire`, `reminders:send`, `tasks:list`, `tasks:create`) and scheduled tasks (`commands/schedule.go`) |
+| `features/` | Per-user database-backed feature flag definitions and catalog (`features.All`) |
+| `jobs/` | Queued background jobs (`SendTaskDueReminders`, `DeliverWebhook`) registered in `jobs.All` |
+| `mails/` | Mailables (`TaskDueReminder`, `ProjectInvitation`, `CommentMention`) rendered via `resources/views/mails/` |
+| `handlers/` | Resource-oriented handlers including `activesessions`, `apidocs`, `featureflags`, `sociallogin`, `webhooks`, plus core workspace & API packages |
+| `tests/e2e/` | Playwright Chromium end-to-end tests (`workspace.spec.ts`) |
 | `models/` | Models (`User`, `Project`, `ProjectMember`, `ProjectInvitation`, `Label`, `Task`, `Subtask`, `Comment`, `Attachment`, `Notification`, `ActivityLog`, `APIToken`, `WorkspaceExport`) and `auth.Ability` policies |
 | `workflows/` | Durable multi-step workflows (`ExportWorkspace`, `SprintRollover`) registered in `workflows.All` |
 | `rules/` & `support/` | Reusable validation rules (`rules/workspace.go`) and security headers middleware (`support/security/headers.go`) |

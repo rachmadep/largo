@@ -18,4 +18,6 @@
 /public/hot
 /storage/framework/air
 /storage/framework/air-queue
+/playwright-report
+/test-results
 Thumbs.db

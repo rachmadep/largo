@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/cache"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
+	"go.laravel.com/tracing"
 
 	"app/models"
 )
@@ -117,6 +118,9 @@ type InsightsPayload struct {
 }
 
 func BuildInsights(ctx context.Context, userID int64) (InsightsPayload, error) {
+	ctx, span := tracing.Start(ctx, "insights.build", "user.id", userID)
+	defer span.End()
+
 	now := date.Now(ctx)
 	todayStr := now.Format("2006-01-02")
 	tomorrowStr := now.AddDate(0, 0, 1).Format("2006-01-02")

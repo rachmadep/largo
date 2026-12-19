@@ -69,9 +69,82 @@ jobs:
             - name: Build production frontend bundle
               run: npm run build
 
+    e2e:
+        name: Playwright E2E Tests
+        needs: [backend, frontend]
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:16-alpine
+                env:
+                    POSTGRES_USER: postgres
+                    POSTGRES_PASSWORD: postgres
+                    POSTGRES_DB: laravel_go_e2e
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd="pg_isready -U postgres -d laravel_go_e2e"
+                    --health-interval=5s
+                    --health-timeout=3s
+                    --health-retries=10
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: go.mod
+                  cache: true
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+                  cache: npm
+
+            - name: Install dependencies and build assets
+              run: |
+                  npm ci
+                  npm run build
+
+            - name: Build Largo binary
+              run: go build -o /tmp/largo .
+
+            - name: Migrate, seed, and launch Largo server
+              env:
+                  APP_ENV: local
+                  APP_DEBUG: 'false'
+                  APP_URL: http://127.0.0.1:8000
+                  APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+                  DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/laravel_go_e2e
+                  SESSION_DRIVER: database
+                  CACHE_STORE: database
+                  QUEUE_CONNECTION: database
+                  MAIL_MAILER: log
+                  BROADCAST_CONNECTION: log
+              run: |
+                  /tmp/largo migrate --force
+                  /tmp/largo db:seed
+                  /tmp/largo serve --host 127.0.0.1 --port 8000 > /tmp/largo-e2e.log 2>&1 &
+                  for i in $(seq 1 30); do
+                      if curl -sf http://127.0.0.1:8000/api/health > /dev/null; then
+                          exit 0
+                      fi
+                      sleep 1
+                  done
+                  cat /tmp/largo-e2e.log
+                  exit 1
+
+            - name: Install Playwright Chromium
+              run: npx playwright install --with-deps chromium
+
+            - name: Run Playwright E2E suite
+              env:
+                  E2E_BASE_URL: http://127.0.0.1:8000
+              run: npm run test:e2e
+
     docker:
         name: Docker Image Build
-        needs: [backend, frontend]
+        needs: [backend, frontend, e2e]
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v4
