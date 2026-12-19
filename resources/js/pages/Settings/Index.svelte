@@ -2,20 +2,42 @@
     import { Form, Link, router, usePage } from '@inertiajs/svelte';
     import AppLayout from '@/layouts/AppLayout.svelte';
     import { setTheme, systemTheme, themePreference, type ThemePreference } from '@/lib/theme';
-    import type { APIToken, SharedProps } from '@/types';
+    import type { APIToken, FeatureFlagMeta, SharedProps } from '@/types';
 
     interface Props {
         tokens?: APIToken[];
         available_abilities?: string[];
+        feature_catalog?: FeatureFlagMeta[];
     }
 
-    let { tokens = [], available_abilities = ['read', 'write', 'exports'] }: Props = $props();
+    let {
+        tokens = [],
+        available_abilities = ['read', 'write', 'exports'],
+        feature_catalog = [],
+    }: Props = $props();
 
     const page = usePage<SharedProps>();
     const user = $derived(page.props.auth?.user ?? null);
+    const activeFeatures = $derived(page.props.features ?? {});
     const createdToken = $derived(
         typeof page.flash?.created_token === 'string' ? page.flash.created_token : null,
     );
+
+    let togglingFeature = $state<string | null>(null);
+
+    function toggleFeature(flagName: string, currentValue: boolean) {
+        togglingFeature = flagName;
+        router.patch(
+            `/settings/features/${flagName}`,
+            { enabled: !currentValue },
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    togglingFeature = null;
+                },
+            },
+        );
+    }
 
     let tokenName = $state('');
     let selectedAbilities = $state<string[]>(['read', 'write']);
@@ -547,5 +569,55 @@
                 </div>
             {/if}
         </section>
+
+        <!-- Feature Flags Card -->
+        {#if feature_catalog.length > 0}
+            <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-[#141413]">
+                <div class="mb-5">
+                    <h2 class="text-base font-semibold tracking-tight">Workspace Feature Flags</h2>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                        Toggle optional workspace capabilities for your account. Changes take effect immediately.
+                    </p>
+                </div>
+
+                <div class="divide-y divide-zinc-100 rounded-xl border border-zinc-200/80 dark:divide-zinc-800 dark:border-zinc-800">
+                    {#each feature_catalog as flag (flag.name)}
+                        {@const enabled = activeFeatures[flag.name] !== false}
+                        <div class="flex items-center justify-between gap-4 px-4 py-3.5">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                        {flag.label}
+                                    </p>
+                                    <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                        {flag.name}
+                                    </code>
+                                </div>
+                                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                    {flag.description}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={enabled}
+                                aria-label={`Toggle ${flag.label}`}
+                                disabled={togglingFeature === flag.name}
+                                onclick={() => toggleFeature(flag.name, enabled)}
+                                class={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:ring-2 focus:ring-indigo-500/40 focus:outline-none disabled:opacity-50 ${
+                                    enabled ? 'bg-indigo-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                                }`}
+                            >
+                                <span
+                                    class={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                                        enabled ? 'translate-x-5' : 'translate-x-0'
+                                    }`}
+                                ></span>
+                            </button>
+                        </div>
+                    {/each}
+                </div>
+            </section>
+        {/if}
     </div>
 </AppLayout>

@@ -246,10 +246,41 @@ export interface WorkflowRunSummary {
     finished_at?: string;
 }
 
+export interface FeatureFlagMeta {
+    name: string;
+    label: string;
+    description: string;
+}
+
+export interface WebhookDelivery {
+    id: number;
+    webhook_id: number;
+    event: string;
+    status_code: number | null;
+    success: boolean;
+    duration_ms: number;
+    response_body: string | null;
+    error_message: string | null;
+    created_at: string;
+}
+
+export interface Webhook {
+    id: number;
+    project_id: number;
+    name: string;
+    url: string;
+    events: string[];
+    active: boolean;
+    created_at: string;
+    updated_at: string;
+    deliveries: WebhookDelivery[];
+}
+
 export type SharedProps = {
     name: string;
     status: unknown;
     notifications?: SharedNotifications | null;
+    features?: Record<string, boolean>;
     auth: {
         user: User | null;
     };

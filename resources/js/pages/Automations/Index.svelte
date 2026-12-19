@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { router } from '@inertiajs/svelte';
+    import { router, usePage } from '@inertiajs/svelte';
     import AppLayout from '@/layouts/AppLayout.svelte';
     import { getProjectColorStyle } from '@/lib/projectColors';
-    import type { Project, WorkflowRunSummary, WorkspaceExport } from '@/types';
+    import type { Project, SharedProps, WorkflowRunSummary, WorkspaceExport } from '@/types';
 
     interface Props {
         exports: WorkspaceExport[];
@@ -11,6 +11,8 @@
     }
 
     let { exports: exportList = [], runs = [], projects = [] }: Props = $props();
+    const page = usePage<SharedProps>();
+    const sprintRolloverEnabled = $derived(page.props.features?.sprint_rollover !== false);
 
     let exportFormat = $state<'csv' | 'json'>('csv');
     let exportProjectId = $state('');
@@ -187,7 +189,11 @@
                 </p>
             </div>
 
-            {#if projects.length === 0}
+            {#if !sprintRolloverEnabled}
+                <p class="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-xs text-zinc-500 dark:border-zinc-800">
+                    Sprint Rollover Workflow is disabled in your Feature Flags. Enable it under Settings to run rollovers.
+                </p>
+            {:else if projects.length === 0}
                 <p class="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-xs text-zinc-500 dark:border-zinc-800">
                     Create a project first to run sprint rollovers.
                 </p>

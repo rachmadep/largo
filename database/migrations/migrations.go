@@ -22,4 +22,6 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000016_create_labels_tables", Run: createLabelsTables},
 	{Name: "0001_01_01_000017_create_workflow_tables", Run: createWorkflowTables},
 	{Name: "0001_01_01_000018_create_workspace_exports_table", Run: createWorkspaceExportsTable},
+	{Name: "0001_01_01_000019_create_features_table", Run: createFeaturesTable},
+	{Name: "0001_01_01_000020_create_webhooks_tables", Run: createWebhooksTables},
 }

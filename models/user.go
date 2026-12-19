@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/feature"
 	"go.laravel.com/mail"
 )
 
@@ -51,6 +52,10 @@ func (u User) EmailForVerification() string {
 
 func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
+}
+
+func (u User) FeatureScope() string {
+	return feature.KeyOf("User", u.ID)
 }
 
 func CurrentUser(ctx context.Context) *User {

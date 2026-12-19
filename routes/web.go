@@ -15,6 +15,7 @@ import (
 	"app/handlers/comments"
 	"app/handlers/dashboard"
 	"app/handlers/exports"
+	"app/handlers/featureflags"
 	"app/handlers/insights"
 	"app/handlers/labels"
 	"app/handlers/notificationreads"
@@ -32,6 +33,7 @@ import (
 	"app/handlers/taskbatches"
 	"app/handlers/tasks"
 	"app/handlers/verification"
+	"app/handlers/webhooks"
 	"app/handlers/welcome"
 )
 
@@ -67,6 +69,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Get("/insights", insights.Show).Name("insights.index")
 		route.Get("/automations", automations.Index).Name("automations.index")
+		route.Get("/webhooks", webhooks.Index).Name("webhooks.index")
+		route.Post("/projects/{project}/webhooks", webhooks.Store).Name("projects.webhooks.store")
+		route.Patch("/projects/{project}/webhooks/{webhook}", webhooks.Update).Name("projects.webhooks.update")
+		route.Delete("/projects/{project}/webhooks/{webhook}", webhooks.Destroy).Name("projects.webhooks.destroy")
+		route.Post("/projects/{project}/webhooks/{webhook}/test", webhooks.TestPing).Name("projects.webhooks.test")
 		route.Post("/exports", exports.Store).Name("exports.store")
 		route.Get("/exports/{export}", exports.Show).Name("exports.show")
 		route.Post("/projects/{project}/rollover", automations.StartRollover).Name("projects.rollover.store")
@@ -108,6 +115,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/tokens", apitokens.Store).Name("settings.tokens.store").
 			Middleware(auth.RequireVerifiedEmail{})
 		route.Delete("/settings/tokens/{token}", apitokens.Destroy).Name("settings.tokens.destroy")
+		route.Patch("/settings/features/{feature}", featureflags.Update).Name("settings.features.update")
 
 		route.Patch("/notifications/{notification}", notifications.Update).Name("notifications.update")
 		route.Delete("/notifications/{notification}", notifications.Destroy).Name("notifications.destroy")

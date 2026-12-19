@@ -23,6 +23,7 @@
     }
 
     const page = usePage<SharedProps>();
+    const features = $derived(page.props.features ?? {});
 
     let dialogEl = $state<HTMLDialogElement | null>(null);
     let inputEl = $state<HTMLInputElement | null>(null);
@@ -57,13 +58,17 @@
             subtitle: 'Inspect all tasks in table layout',
             run: () => router.visit('/dashboard?view=list'),
         },
-        {
-            id: 'action-calendar',
-            group: 'Actions',
-            label: 'Open Calendar view',
-            subtitle: 'Browse scheduled tasks by due date',
-            run: () => router.visit('/dashboard?view=calendar'),
-        },
+        ...(features.calendar_view !== false
+            ? [
+                  {
+                      id: 'action-calendar',
+                      group: 'Actions' as const,
+                      label: 'Open Calendar view',
+                      subtitle: 'Browse scheduled tasks by due date',
+                      run: () => router.visit('/dashboard?view=calendar'),
+                  },
+              ]
+            : []),
         {
             id: 'action-projects',
             group: 'Actions',
@@ -88,6 +93,18 @@
             shortcut: 'G A',
             run: () => router.visit('/automations'),
         },
+        ...(features.project_webhooks !== false
+            ? [
+                  {
+                      id: 'action-webhooks',
+                      group: 'Actions' as const,
+                      label: 'Manage Webhooks',
+                      subtitle: 'Outgoing HMAC-signed project webhooks & delivery logs',
+                      shortcut: 'G W',
+                      run: () => router.visit('/webhooks'),
+                  },
+              ]
+            : []),
         {
             id: 'action-settings',
             group: 'Actions',

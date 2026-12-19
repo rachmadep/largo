@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/features"
 	"app/models"
 )
 
@@ -78,6 +79,7 @@ func Edit(r *web.Request) *web.Response {
 	return inertia.Render("Settings/Index", inertia.Props{
 		"tokens":              tokens,
 		"available_abilities": models.APITokenAbilities,
+		"feature_catalog":     features.Catalog,
 	})
 }
 

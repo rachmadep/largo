@@ -13,6 +13,7 @@
                 { keys: ['G', 'P'], label: 'Go to Projects' },
                 { keys: ['G', 'I'], label: 'Go to Insights & Analytics' },
                 { keys: ['G', 'A'], label: 'Go to Automations & Exports' },
+                { keys: ['G', 'W'], label: 'Go to Webhooks' },
                 { keys: ['G', 'S'], label: 'Go to Settings' },
             ],
         },

@@ -70,11 +70,16 @@
             .join(''),
     );
 
+    const features = $derived(page.props.features ?? {});
+
     const navItems = $derived([
         { label: 'Dashboard', href: '/dashboard', active: page.url.startsWith('/dashboard') },
         { label: 'Projects', href: '/projects', active: page.url.startsWith('/projects') },
         { label: 'Insights', href: '/insights', active: page.url.startsWith('/insights') },
         { label: 'Automations', href: '/automations', active: page.url.startsWith('/automations') },
+        ...(features.project_webhooks !== false
+            ? [{ label: 'Webhooks', href: '/webhooks', active: page.url.startsWith('/webhooks') }]
+            : []),
         { label: 'Settings', href: '/settings', active: page.url.startsWith('/settings') },
     ]);
 
@@ -140,6 +145,11 @@
             if (key === 'a') {
                 event.preventDefault();
                 router.visit('/automations');
+                return;
+            }
+            if (key === 'w' && features.project_webhooks !== false) {
+                event.preventDefault();
+                router.visit('/webhooks');
                 return;
             }
             if (key === 's') {
@@ -269,6 +279,11 @@
                     {:else if item.href === '/automations'}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path d="M11.983 1.907a.75.75 0 0 0-1.292-.657l-8.5 9.5A.75.75 0 0 0 2.75 12h6.572l-1.305 6.093a.75.75 0 0 0 1.292.657l8.5-9.5A.75.75 0 0 0 17.25 8h-6.572l1.305-6.093Z" />
+                        </svg>
+                    {:else if item.href === '/webhooks'}
+                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M12.232 4.232a2.5 2.5 0 0 1 3.536 3.536l-1.225 1.224a.75.75 0 0 0 1.061 1.06l1.224-1.224a4 4 0 0 0-5.656-5.656l-3 3a4 4 0 0 0 .225 5.865.75.75 0 0 0 .977-1.138 2.5 2.5 0 0 1-.142-3.667l3-3Z" />
+                            <path d="M11.603 7.963a.75.75 0 0 0-.977 1.138 2.5 2.5 0 0 1 .142 3.667l-3 3a2.5 2.5 0 0 1-3.536-3.536l1.225-1.224a.75.75 0 0 0-1.061-1.06l-1.224 1.224a4 4 0 1 0 5.656 5.656l3-3a4 4 0 0 0-.225-5.865Z" />
                         </svg>
                     {:else}
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

@@ -18,6 +18,9 @@
     let { tasks, stats, filters, projects }: Props = $props();
     const page = usePage<SharedProps>();
     const user = $derived(page.props.auth?.user ?? null);
+    const features = $derived(page.props.features ?? {});
+    const calendarEnabled = $derived(features.calendar_view !== false);
+    const bulkActionsEnabled = $derived(features.bulk_actions !== false);
 
     let search = $state('');
     let statusFilter = $state('');
@@ -133,7 +136,11 @@
     });
 
     const viewMode = $derived<'board' | 'list' | 'calendar'>(
-        filters.view === 'list' ? 'list' : filters.view === 'calendar' ? 'calendar' : 'board',
+        filters.view === 'list'
+            ? 'list'
+            : filters.view === 'calendar' && calendarEnabled
+              ? 'calendar'
+              : 'board',
     );
 
     const KANBAN_COLUMNS: { status: TaskStatus; label: string; dotClass: string }[] = [
@@ -556,20 +563,22 @@
             >
                 List
             </button>
-            <button
-                type="button"
-                onclick={() => {
-                    statusFilter = '';
-                    applyFilters({ view: 'calendar', status: '' });
-                }}
-                class={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                    viewMode === 'calendar'
-                        ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100'
-                        : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-                }`}
-            >
-                Calendar
-            </button>
+            {#if calendarEnabled}
+                <button
+                    type="button"
+                    onclick={() => {
+                        statusFilter = '';
+                        applyFilters({ view: 'calendar', status: '' });
+                    }}
+                    class={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                        viewMode === 'calendar'
+                            ? 'bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100'
+                            : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                    }`}
+                >
+                    Calendar
+                </button>
+            {/if}
         </div>
 
         <button
@@ -877,13 +886,15 @@
                                     }`}
                                 >
                                     <div class="mb-2 flex flex-wrap items-center gap-1.5">
-                                        <input
-                                            type="checkbox"
-                                            aria-label={`Select task ${task.title}`}
-                                            checked={isSelected}
-                                            onchange={() => toggleTaskSelection(task.id)}
-                                            class="h-3.5 w-3.5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
-                                        />
+                                        {#if bulkActionsEnabled}
+                                            <input
+                                                type="checkbox"
+                                                aria-label={`Select task ${task.title}`}
+                                                checked={isSelected}
+                                                onchange={() => toggleTaskSelection(task.id)}
+                                                class="h-3.5 w-3.5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
+                                            />
+                                        {/if}
                                         {#if task.project && projectStyle}
                                             <span
                                                 class={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${projectStyle.badge}`}
@@ -1087,13 +1098,15 @@
                     >
                         <div class="min-w-0 flex-1 space-y-1.5">
                             <div class="flex flex-wrap items-center gap-2">
-                                <input
-                                    type="checkbox"
-                                    aria-label={`Select task ${task.title}`}
-                                    checked={isSelected}
-                                    onchange={() => toggleTaskSelection(task.id)}
-                                    class="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
-                                />
+                                {#if bulkActionsEnabled}
+                                    <input
+                                        type="checkbox"
+                                        aria-label={`Select task ${task.title}`}
+                                        checked={isSelected}
+                                        onchange={() => toggleTaskSelection(task.id)}
+                                        class="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
+                                    />
+                                {/if}
                                 {#if task.project && projectStyle}
                                     <span
                                         class={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${projectStyle.badge}`}
@@ -1441,7 +1454,7 @@
         </div>
     {/if}
 
-    {#if selectedTaskIds.length > 0}
+    {#if bulkActionsEnabled && selectedTaskIds.length > 0}
         <div
             role="region"
             aria-label="Bulk task actions"

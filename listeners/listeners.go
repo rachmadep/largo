@@ -11,4 +11,5 @@ var All = []laravel.Listener{
 	laravel.Listen(LogPasswordReset),
 	laravel.Listen(LogEmailVerified),
 	laravel.Listen(LogWorkflowFailed),
+	laravel.Listen(DispatchProjectWebhooks),
 }
