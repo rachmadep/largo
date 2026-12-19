@@ -15,13 +15,13 @@ var ProjectColors = []string{"indigo", "emerald", "amber", "rose", "sky", "viole
 type Project struct {
 	model.Model
 
-	ID          int64     `json:"id"`
-	UserID      int64     `json:"user_id"`
-	Name        string    `json:"name"`
-	Description *string   `json:"description"`
+	ID          int64     `json:"id" search:"filterable,sortable"`
+	UserID      int64     `json:"user_id" search:"filterable"`
+	Name        string    `json:"name" search:"text,weight=2"`
+	Description *string   `json:"description" search:"fulltext"`
 	Color       string    `json:"color" db:",default"`
 	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	UpdatedAt   time.Time `json:"updated_at" search:"sortable"`
 
 	User        *User               `json:"user,omitzero" model:"belongs_to"`
 	Members     []ProjectMember     `json:"members,omitzero" model:"has_many"`

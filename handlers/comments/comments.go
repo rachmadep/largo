@@ -64,6 +64,10 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if _, err := actions.ExtractAndNotifyMentions(r, user, &task, form.Body); err != nil {
+		return web.Fail(err)
+	}
+
 	if err := actions.BroadcastTaskSync(broadcast.ToOthers(r), task.UserID, task.ProjectID, "comment", "created"); err != nil {
 		return web.Fail(err)
 	}

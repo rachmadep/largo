@@ -23,17 +23,17 @@ const (
 type Task struct {
 	model.Model
 
-	ID          int64     `json:"id"`
-	UserID      int64     `json:"user_id"`
-	ProjectID   *int64    `json:"project_id"`
+	ID          int64     `json:"id" search:"filterable,sortable"`
+	UserID      int64     `json:"user_id" search:"filterable"`
+	ProjectID   *int64    `json:"project_id" search:"filterable"`
 	AssigneeID  *int64    `json:"assignee_id"`
-	Title       string    `json:"title"`
-	Description *string   `json:"description"`
+	Title       string    `json:"title" search:"text,weight=2"`
+	Description *string   `json:"description" search:"fulltext"`
 	Status      string    `json:"status" db:",default"`
 	Priority    string    `json:"priority" db:",default"`
 	DueDate     *string   `json:"due_date"`
 	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	UpdatedAt   time.Time `json:"updated_at" search:"sortable"`
 
 	User        *User        `json:"user,omitzero" model:"belongs_to"`
 	Project     *Project     `json:"project,omitzero" model:"belongs_to"`

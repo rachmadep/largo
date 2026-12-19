@@ -1,0 +1,11 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>You were mentioned on {{.TaskTitle}}</h1>
+<p><strong>{{.MentionerName}}</strong> mentioned you in a comment on Largo:</p>
+<blockquote style="border-left: 3px solid #6366f1; padding-left: 12px; color: #3f3f46; margin: 16px 0;">
+  {{.CommentBody}}
+</blockquote>
+
+{{template "mail::button" (dict "Label" "View Task" "URL" .TaskURL)}}
+{{end}}

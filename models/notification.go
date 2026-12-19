@@ -15,6 +15,7 @@ const (
 	NotificationKindTaskAssigned   = "task_assigned"
 	NotificationKindExportReady    = "export_ready"
 	NotificationKindSprintRollover = "sprint_rollover"
+	NotificationKindCommentMention = "comment_mention"
 )
 
 type Notification struct {

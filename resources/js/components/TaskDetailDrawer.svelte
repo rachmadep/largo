@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Form, router } from '@inertiajs/svelte';
+    import { renderMarkdown } from '@/lib/markdown';
     import { getProjectColorStyle } from '@/lib/projectColors';
     import type { Attachment, Comment, Project, Subtask, Task, TaskPriority, TaskStatus, User } from '@/types';
 
@@ -22,6 +23,66 @@
     const projectLabels = $derived(
         task.project_id ? (projects.find((p) => p.id === task.project_id)?.labels ?? []) : [],
     );
+
+    const mentionCandidates = $derived.by(() => {
+        const proj = task.project_id ? projects.find((p) => p.id === task.project_id) : undefined;
+        const users: User[] = [];
+        if (proj?.user) users.push(proj.user);
+        for (const m of proj?.members ?? []) {
+            if (m.user && !users.some((u) => u.id === m.user!.id)) {
+                users.push(m.user);
+            }
+        }
+        return users
+            .filter((u) => u.id !== currentUser?.id)
+            .map((u) => ({
+                id: u.id,
+                name: u.name,
+                email: u.email,
+                handle: u.email.split('@')[0]?.toLowerCase() ?? u.name.toLowerCase().replace(/\s+/g, '.'),
+            }));
+    });
+
+    let commentDraft = $state('');
+    let commentTextarea = $state<HTMLTextAreaElement | null>(null);
+    let mentionQuery = $state<string | null>(null);
+
+    const filteredMentions = $derived.by(() => {
+        if (mentionQuery === null) return [];
+        const needle = mentionQuery.toLowerCase();
+        return mentionCandidates
+            .filter(
+                (c) =>
+                    c.handle.includes(needle) ||
+                    c.name.toLowerCase().includes(needle) ||
+                    c.email.toLowerCase().includes(needle),
+            )
+            .slice(0, 5);
+    });
+
+    function handleCommentInput(event: Event) {
+        const el = event.currentTarget as HTMLTextAreaElement;
+        commentDraft = el.value;
+        const beforeCursor = el.value.slice(0, el.selectionStart ?? el.value.length);
+        const m = beforeCursor.match(/(?:^|\s)@([a-zA-Z0-9._-]*)$/);
+        mentionQuery = m ? m[1] : null;
+    }
+
+    function insertMention(handle: string) {
+        const el = commentTextarea;
+        const cursor = el?.selectionStart ?? commentDraft.length;
+        const before = commentDraft.slice(0, cursor);
+        const after = commentDraft.slice(cursor);
+        const replaced = before.replace(/@([a-zA-Z0-9._-]*)$/, `@${handle} `);
+        commentDraft = replaced + after;
+        mentionQuery = null;
+        window.requestAnimationFrame(() => {
+            if (el) {
+                el.focus();
+                el.setSelectionRange(replaced.length, replaced.length);
+            }
+        });
+    }
 
     function toggleTaskLabel(labelId: number) {
         const currentIds = taskLabels.map((l) => l.id);
@@ -262,7 +323,11 @@
             </div>
 
             <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5 text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-300">
-                {task.description || 'No description added for this task.'}
+                {#if task.description}
+                    <div class="space-y-1 break-words">{@html renderMarkdown(task.description)}</div>
+                {:else}
+                    <span class="text-zinc-400 dark:text-zinc-500">No description added for this task.</span>
+                {/if}
             </div>
 
             {#if projectLabels.length > 0}
@@ -460,21 +525,51 @@
                 action={`/tasks/${task.id}/comments`}
                 method="post"
                 resetOnSuccess
+                onSuccess={() => {
+                    commentDraft = '';
+                    mentionQuery = null;
+                }}
                 options={{ preserveScroll: true, preserveState: true }}
-                class="space-y-2"
+                class="relative space-y-2"
             >
                 {#snippet children({ errors, processing })}
                     <textarea
+                        bind:this={commentTextarea}
+                        value={commentDraft}
+                        oninput={handleCommentInput}
                         name="body"
                         rows={2}
                         required
-                        placeholder="Write a comment or progress note..."
+                        placeholder="Write a comment... Supports Markdown & @mentions"
                         class="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                     ></textarea>
+                    {#if filteredMentions.length > 0}
+                        <div
+                            role="listbox"
+                            aria-label="Mention collaborator"
+                            class="absolute right-0 left-0 z-20 rounded-xl border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+                        >
+                            {#each filteredMentions as cand (cand.id)}
+                                <button
+                                    type="button"
+                                    role="option"
+                                    aria-selected={false}
+                                    onclick={() => insertMention(cand.handle)}
+                                    class="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs transition hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+                                >
+                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">{cand.name}</span>
+                                    <span class="font-mono text-indigo-600 dark:text-indigo-400">@{cand.handle}</span>
+                                </button>
+                            {/each}
+                        </div>
+                    {/if}
                     {#if errors.body}
                         <p class="text-xs text-rose-600 dark:text-rose-400">{errors.body}</p>
                     {/if}
-                    <div class="flex justify-end">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] text-zinc-400 dark:text-zinc-500">
+                            Markdown enabled · Type <code class="font-mono">@</code> to mention
+                        </span>
                         <button
                             type="submit"
                             disabled={processing}
@@ -510,7 +605,9 @@
                                     Delete
                                 </button>
                             </div>
-                            <p class="whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">{comment.body}</p>
+                            <div class="break-words text-sm text-zinc-700 dark:text-zinc-300">
+                                {@html renderMarkdown(comment.body)}
+                            </div>
                         </li>
                     {/each}
                 </ul>

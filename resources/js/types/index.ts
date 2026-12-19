@@ -132,7 +132,8 @@ export type NotificationKind =
     | 'project_invited'
     | 'task_assigned'
     | 'export_ready'
-    | 'sprint_rollover';
+    | 'sprint_rollover'
+    | 'comment_mention';
 
 export interface WorkspaceNotification {
     id: number;

@@ -11,10 +11,10 @@ import (
 type Comment struct {
 	model.Model
 
-	ID        int64     `json:"id"`
-	TaskID    int64     `json:"task_id"`
+	ID        int64     `json:"id" search:"filterable,sortable"`
+	TaskID    int64     `json:"task_id" search:"filterable"`
 	UserID    int64     `json:"user_id"`
-	Body      string    `json:"body"`
+	Body      string    `json:"body" search:"fulltext"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
